@@ -128,6 +128,67 @@ struct MusicGen
     }
 };
 
+// "Coro": 12 cantores (4 naipes), cada um com desafinação e vibrato próprios,
+// vogais variadas (inclusive "u", quase sem harmônicos), acordes de 1,5 a 4 s.
+struct ChoirGen
+{
+    std::mt19937 rng { 7 };
+    struct Singer { double ph = 0, detune = 1, vibF = 5.5, vibD = 0.004, vibPh = 0; int part = 0; };
+    Singer singers[12];
+    double t = 0, len = 2, env = 0, chord[4] { 130.8, 164.8, 196.0, 261.6 };
+    Biquad f1, f2, f3;
+    double formantMix[3] { 1, 1, 1 };
+
+    ChoirGen()
+    {
+        std::uniform_real_distribution<double> u (0, 1);
+        for (int i = 0; i < 12; ++i)
+        {
+            auto& s = singers[i];
+            s.part = i % 4;
+            s.detune = std::pow (2.0, (u (rng) - 0.5) * 20.0 / 1200.0);
+            s.vibF = 4.8 + 1.4 * u (rng);
+            s.vibD = 0.005 + 0.007 * u (rng);   // vibrato de 8 a 20 cents
+            s.vibPh = u (rng) * 6.28;
+        }
+        newChord();
+    }
+
+    void newChord()
+    {
+        std::uniform_int_distribution<int> semi (-5, 7);
+        std::uniform_real_distribution<double> u (0, 1);
+        const double root = 130.8 * std::pow (2.0, semi (rng) / 12.0);
+        const int third = u (rng) > 0.5 ? 4 : 3;
+        chord[0] = root; chord[1] = root * std::pow (2.0, (12 + third) / 12.0);
+        chord[2] = root * std::pow (2.0, 19 / 12.0); chord[3] = root * 4.0;
+        len = 1.5 + 2.5 * u (rng);
+        const int vowel = (int) (u (rng) * 4);
+        static const double F[4][3] = { { 700, 1200, 2600 }, { 400, 2000, 2700 }, { 300, 870, 2250 }, { 450, 900, 2500 } };
+        f1.bandpass (F[vowel][0], 4); f2.bandpass (F[vowel][1], 6); f3.bandpass (F[vowel][2], 8);
+        if (vowel == 2) { formantMix[0] = 2.5; formantMix[1] = 0.6; formantMix[2] = 0.2; } // "u": quase senoidal
+        else { formantMix[0] = 1.5; formantMix[1] = 1.2; formantMix[2] = 0.8; }
+        t = 0;
+    }
+
+    double tick()
+    {
+        t += 1 / FS;
+        if (t > len) newChord();
+        env = std::min (1.0, t * 4) * std::min (1.0, (len - t) * 6);
+        double src = 0;
+        for (auto& s : singers)
+        {
+            const double f = chord[s.part] * s.detune * (1 + s.vibD * std::sin (2 * kPi * s.vibF * t + s.vibPh));
+            s.ph += f / FS;
+            if (s.ph >= 1) { s.ph -= 1; src += 1.0; }
+        }
+        src -= 12.0 * 140.0 / FS; // remove DC aproximado
+        const double y = formantMix[0] * f1.tick (src) + formantMix[1] * f2.tick (src) + formantMix[2] * f3.tick (src);
+        return 0.35 * env * y;
+    }
+};
+
 //------------------------------------------------------------------------------
 static Settings defaultSettings()
 {
@@ -140,11 +201,11 @@ static Settings defaultSettings()
 }
 
 template <typename Gen>
-static int falsePositiveTest (const char* name, Gen& gen, bool music, double seconds)
+static int falsePositiveTest (const char* name, Gen& gen, int mode, double seconds)
 {
     FeedbackEngine eng;
     auto s = defaultSettings();
-    s.musicMode = music;
+    s.mode = mode;
     eng.setSettings (s);
     eng.prepare (FS, 1);
     const int block = 256;
@@ -169,18 +230,33 @@ struct Room
 {
     std::vector<double> line;
     int64_t size = 0;
-    int taps[4] { (int) (0.009 * FS), (int) (0.0137 * FS), (int) (0.0213 * FS), (int) (0.0311 * FS) };
-    double gains[4] { 1.0, 0.55, -0.4, 0.3 };
+    int nTaps = 4;
+    int taps[8] { (int) (0.009 * FS), (int) (0.0137 * FS), (int) (0.0213 * FS), (int) (0.0311 * FS) };
+    double gains[8] { 1.0, 0.55, -0.4, 0.3 };
     Biquad r1, r2, r3, hp, lp;
     double g = 1.0;
 
-    Room()
+    // ambience = microfone de ambiência/coro: longe do PA, muitas reflexões da igreja/salão
+    explicit Room (bool ambience = false)
     {
         size = (int64_t) FS;
         line.assign ((size_t) size, 0.0);
-        r1.peaking (2350, 7, 9);
-        r2.peaking (780, 5, 6);
-        r3.peaking (4900, 9, 5);
+        if (ambience)
+        {
+            nTaps = 8;
+            const double d[8] = { 0.024, 0.031, 0.038, 0.047, 0.055, 0.068, 0.081, 0.097 };
+            const double a[8] = { 1.0, 0.8, -0.7, 0.65, -0.55, 0.5, 0.4, -0.35 };
+            for (int i = 0; i < 8; ++i) { taps[i] = (int) (d[i] * FS); gains[i] = a[i]; }
+            r1.peaking (1650, 6, 7);
+            r2.peaking (420, 4, 6);
+            r3.peaking (3300, 8, 5);
+        }
+        else
+        {
+            r1.peaking (2350, 7, 9);
+            r2.peaking (780, 5, 6);
+            r3.peaking (4900, 9, 5);
+        }
         hp.highpass (120, 0.7);
         lp.lowpass (11000, 0.7);   // caixa/microfone perdem agudos
     }
@@ -188,7 +264,7 @@ struct Room
     double feedback (int64_t t)
     {
         double y = 0;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < nTaps; ++i)
             y += gains[i] * line[(size_t) (((t - taps[i]) % size + size) % size)];
         y = lp.tick (hp.tick (r3.tick (r2.tick (r1.tick (y)))));
         return g * y;
@@ -202,7 +278,7 @@ struct Room
         for (double f = 20; f < 23900; f *= 1.0005)
         {
             std::complex<double> h = 0;
-            for (int i = 0; i < 4; ++i) h += gains[i] * std::polar (1.0, -2 * kPi * f * taps[i] / FS);
+            for (int i = 0; i < nTaps; ++i) h += gains[i] * std::polar (1.0, -2 * kPi * f * taps[i] / FS);
             h *= r1.response (f) * r2.response (f) * r3.response (f) * hp.response (f) * lp.response (f);
             best = std::max (best, 20 * std::log10 (std::abs (h)));
         }
@@ -223,7 +299,7 @@ static LoopResult rampTest (bool useEngine, float shiftHz, bool music, double se
     auto s = defaultSettings();
     s.sensitivity = sens;
     s.shiftHz = shiftHz;
-    s.musicMode = music;
+    s.mode = music ? 1 : 0;
     s.maxLive = 16;
     s.maxDepthDb = 24;
     eng.setSettings (s);
@@ -285,20 +361,22 @@ static LoopResult rampTest (bool useEngine, float shiftHz, bool music, double se
 }
 
 // Ganho fixo: o sistema fica estável? Retorna (saída/fonte) em dB nos últimos 5 s.
-static double fixedGainTest (bool useEngine, double relDb, float shiftHz, bool music, double seconds, int* notchesOut = nullptr)
+static double fixedGainTest (bool useEngine, double relDb, float shiftHz, int source, int mode, bool ambience,
+                             double seconds, int* notchesOut = nullptr)
 {
-    Room room;
+    Room room (ambience);
     room.g = std::pow (10.0, (relDb - room.peakLoopGainDb()) / 20.0);
     FeedbackEngine eng;
     auto s = defaultSettings();
     s.shiftHz = shiftHz;
-    s.musicMode = music;
+    s.mode = mode;
     s.maxLive = 24;
     s.maxDepthDb = 24;
     eng.setSettings (s);
     eng.prepare (FS, 1);
     VoiceGen voice;
     MusicGen mus;
+    ChoirGen choir;
     const int block = 64;
     std::vector<float> buf (block);
     std::vector<double> src (block);
@@ -309,7 +387,7 @@ static double fixedGainTest (bool useEngine, double relDb, float shiftHz, bool m
     {
         for (int i = 0; i < block; ++i)
         {
-            src[(size_t) i] = music ? mus.tick() : voice.tick();
+            src[(size_t) i] = source == 2 ? choir.tick() : source == 1 ? mus.tick() : voice.tick();
             buf[(size_t) i] = (float) (src[(size_t) i] + room.feedback (t0 + i));
         }
         float* ch[1] = { buf.data() };
@@ -367,16 +445,19 @@ int main()
 
     check (shifterTest(), "deslocador de frequência");
 
-    { VoiceGen v; check (falsePositiveTest ("voz", v, false, 60) <= 1, "voz sem microfonia nao cria filtros"); }
-    { MusicGen m; check (falsePositiveTest ("musica/modo musica", m, true, 60) <= 2, "musica sem microfonia (modo musica)"); }
-    { MusicGen m; falsePositiveTest ("musica/modo fala", m, false, 60); }
+    { VoiceGen v; check (falsePositiveTest ("voz", v, 0, 60) <= 1, "voz sem microfonia nao cria filtros"); }
+    { MusicGen m; check (falsePositiveTest ("musica/modo musica", m, 1, 60) <= 2, "musica sem microfonia (modo musica)"); }
+    { MusicGen m; falsePositiveTest ("musica/modo fala", m, 0, 60); }
+    { ChoirGen c; check (falsePositiveTest ("coro/modo coral", c, 2, 120) <= 8, "coro sem microfonia (modo coral): poucos cortes leves de -3 dB"); }
+    { ChoirGen c; falsePositiveTest ("coro/modo musica", c, 1, 120); }
+    { ChoirGen c; falsePositiveTest ("coro/modo fala", c, 0, 120); }
 
     const double dur = 60;
     auto on   = rampTest (true, 0, false, dur, true);
     std::printf ("[rampa voz] com plugin: estourou em %+.1f dB (%d filtros, %d acoes)\n", on.howlAtDb, on.notches, on.events);
 
     // Estabilidade com ganho fixo acima do ponto de microfonia (0 dB = limite sem plugin)
-    auto table = [&] (const char* name, bool eng, float shift, bool music)
+    auto table = [&] (const char* name, bool eng, float shift, int source, int mode = -1, bool amb = false)
     {
         std::printf ("[%s]", name);
         double maxStable = -99;
@@ -384,7 +465,7 @@ int main()
         for (double g = 0.0; g <= 13.6; g += 1.5)
         {
             int nn = 0;
-            const double r = fixedGainTest (eng, g, shift, music, 25, &nn);
+            const double r = fixedGainTest (eng, g, shift, source, mode < 0 ? source : mode, amb, 25, &nn);
             const bool stable = r < 8.0;
             std::printf (" %+.1f:%s", g, stable ? "ok" : "XX");
             if (stable && allStable) maxStable = g;
@@ -394,11 +475,14 @@ int main()
         std::printf ("\n   -> estavel ate %+.1f dB acima do ponto de microfonia\n", maxStable);
         return maxStable;
     };
-    const double v0 = table ("voz sem plugin   ", false, 0, false);
-    const double v1 = table ("voz com plugin   ", true, 0, false);
-    const double v2 = table ("voz plugin+shift4", true, 4, false);
-    const double m0 = table ("musica sem plugin", false, 0, true);
-    const double m1 = table ("musica com plugin", true, 0, true);
+    const double v0 = table ("voz sem plugin   ", false, 0, 0);
+    const double v1 = table ("voz com plugin   ", true, 0, 0);
+    const double v2 = table ("voz plugin+shift4", true, 4, 0);
+    const double m0 = table ("musica sem plugin", false, 0, 1);
+    const double m1 = table ("musica com plugin", true, 0, 1);
+    const double c0 = table ("coro ambiencia sem plugin ", false, 0, 2, 2, true);
+    const double c1 = table ("coro ambiencia modo coral ", true, 0, 2, 2, true);
+    const double c2 = table ("coro ambiencia modo musica", true, 0, 2, 1, true);
 
     std::printf ("GANHO EXTRA ANTES DA MICROFONIA: voz %+.1f dB | voz+deslocador %+.1f dB | musica %+.1f dB\n",
                  v1 - v0, v2 - v0, m1 - m0);
@@ -406,6 +490,8 @@ int main()
     check (v1 - v0 >= 4.5, "plugin da pelo menos +4,5 dB de ganho antes da microfonia (voz)");
     check (v2 >= v1, "deslocador nao piora");
     check (m1 - m0 >= 4.5, "plugin da pelo menos +4,5 dB (musica)");
+    std::printf ("CORO (microfone de ambiencia): modo coral %+.1f dB | modo musica %+.1f dB\n", c1 - c0, c2 - c0);
+    check (c1 - c0 >= 4.5, "plugin da pelo menos +4,5 dB no microfone de coro/ambiencia");
 
     std::printf (fails ? "\n%d teste(s) falharam\n" : "\nTodos os testes passaram\n", fails);
     return fails ? 1 : 0;

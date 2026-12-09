@@ -36,6 +36,19 @@ Deixe **Aprender** desligado. Os pontos **laranja** são filtros ao vivo: entram
 microfona (cantor andando na frente do retorno, por exemplo) e saem sozinhos depois do tempo
 de **Soltar após**.
 
+### Microfone de ambiência e de coro
+Microfone de coro fica longe das vozes, então precisa de muito ganho e pega muito do PA e
+dos retornos. Para ele:
+
+1. Coloque o **Modo** em **Coral / Ambiência**. Nesse modo o plugin espera mais antes de
+   agir, entende que notas longas com vibrato são do coro, e o primeiro corte ao vivo é
+   suave (-3 dB). Se for microfonia de verdade, ele aprofunda em fração de segundo.
+2. Faça o **Aprender** com o PA e os retornos no volume do culto/show (é aqui que se ganha mais).
+3. Durante o culto/show, se o coro tiver muitas notas longas e você já estiver feliz com os
+   filtros fixos, ligue **Travar filtros**.
+4. Use **Largura: Estreito** e **Sensibilidade** entre 40 e 55 %.
+5. Corte os graves do microfone de coro (filtro passa-alta em 120–150 Hz) no console.
+
 ## Controles
 
 | Controle | O que faz | Sugestão |
@@ -48,7 +61,7 @@ de **Soltar após**.
 | Freq. mínima | Abaixo disso ele não procura microfonia | 80 Hz |
 | Saída | Ganho de saída | 0 dB |
 | Largura do filtro | Estreito mexe menos no timbre; Médio pega microfonias que "andam" | Estreito |
-| Modo | **Fala** é mais rápido; **Música** espera mais para não cortar nota sustentada | |
+| Modo | **Fala** é mais rápido; **Música** espera mais para não cortar nota sustentada; **Coral / Ambiência** é para microfones de coro e ambiência | |
 | Travar filtros | Congela tudo: nada entra e nada sai | |
 | Limpar ao vivo / Limpar tudo | Apaga os filtros | |
 
@@ -61,7 +74,9 @@ No gráfico, clique em um ponto para apagar aquele filtro.
 | Voz | +6 dB |
 | Voz com deslocador 4 Hz | +7,5 dB |
 | Música (modo Música) | +6 dB |
+| Microfone de coro/ambiência (12 vozes, modo Coral) | +6 dB |
 | Voz e música sem microfonia (60 s cada) | 0 filtros criados por engano |
+| Coro sem microfonia (120 s, modo Coral) | 6 cortes leves de -3 dB que saem sozinhos |
 
 Em sala de verdade o resultado depende do sistema. Nenhum supressor substitui um bom
 posicionamento de microfone e caixas.

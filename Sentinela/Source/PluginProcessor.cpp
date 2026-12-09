@@ -44,7 +44,7 @@ APVTS::ParameterLayout SentinelaProcessor::createLayout()
     p.push_back (std::make_unique<AudioParameterInt>   (ParameterID { ids::aoVivo, 1 }, "Filtros ao vivo", 0, 24, 16));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ids::liberar, 1 }, "Soltar filtros ao vivo apos",
                                                         NormalisableRange<float> (0.f, 300.f, 1.f, 0.5f), 30.f, sec));
-    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ids::modo, 1 }, "Modo", StringArray { "Fala", juce::String::fromUTF8 ("Música") }, 0));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ids::modo, 1 }, "Modo", StringArray { "Fala", juce::String::fromUTF8 ("Música"), juce::String::fromUTF8 ("Coral / Ambiência") }, 0));
     p.push_back (std::make_unique<AudioParameterBool>  (ParameterID { ids::aprender, 1 }, "Aprender (fixos)", false));
     p.push_back (std::make_unique<AudioParameterBool>  (ParameterID { ids::travar, 1 }, "Travar filtros", false));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { ids::desloc, 1 }, "Deslocador de frequencia", NormalisableRange<float> (0.f, 12.f, 0.5f), 0.f, hz));
@@ -78,7 +78,7 @@ void SentinelaProcessor::updateSettings()
     s.maxFixed     = (int) pFixos->load();
     s.maxLive      = (int) pVivo->load();
     s.releaseSec   = pLib->load();
-    s.musicMode    = pModo->load() > 0.5f;
+    s.mode         = (int) pModo->load();
     s.learnFixed   = pAprender->load() > 0.5f;
     s.freeze       = pTravar->load() > 0.5f;
     s.shiftHz      = pDesloc->load();

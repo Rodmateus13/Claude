@@ -187,7 +187,7 @@ struct Settings
     float releaseSec     = 20.0f;  // 0 = nunca soltar os filtros ao vivo
     bool  learnFixed     = false;  // modo "Aprender": novos filtros viram fixos
     bool  freeze         = false;  // trava: não cria nem solta filtros
-    bool  musicMode      = false;  // mais conservador com notas sustentadas
+    int   mode           = 0;      // 0 = Fala, 1 = Música, 2 = Coral / Ambiência
     float shiftHz        = 0.0f;   // deslocamento de frequência (0 = desligado)
     float minFreq        = 60.0f;
     float maxFreq        = 16000.0f;
@@ -416,15 +416,22 @@ private:
         int    miss = 0;
         int    cooldown = 0;
         float  hist[12] {};
+        float  rel[12] {};    // pico menos o nível dos "parceiros" harmônicos (0,5x 1,5x 2x)
         int    histLen = 0;
+        float  maxOld = -200.0f; // maior nível que já saiu da janela (para separar batimento de crescimento real)
         float  lastPnpr = 0;
         bool   seen = false;
         bool   harmonic = false;
 
-        void push (float db)
+        void push (float db, float relDb)
         {
-            if (histLen < 12) hist[histLen++] = db;
-            else { std::move (hist + 1, hist + 12, hist); hist[11] = db; }
+            if (histLen < 12) { hist[histLen] = db; rel[histLen] = relDb; ++histLen; }
+            else
+            {
+                maxOld = std::max (maxOld, hist[0]);
+                std::move (hist + 1, hist + 12, hist); hist[11] = db;
+                std::move (rel + 1, rel + 12, rel); rel[11] = relDb;
+            }
         }
     };
 
@@ -552,7 +559,15 @@ private:
         int persist           = (int) std::round (lerp (26.0f, 5.0f, s));
         float maxResidual     = lerp (1.5f, 3.5f, s);
         float harmProm        = 7.0f, harmWindow = 25.0f;
-        if (settings.musicMode)
+        if (settings.mode == 2)
+        {
+            // Coral / Ambiência: muitas vozes com notas longas, sinal baixo e muito ganho.
+            // Notas de coro têm harmônicos e vibrato; microfonia é um tom parado.
+            persist = persist * 2;
+            maxResidual *= 0.8f;
+            harmProm = 4.0f; harmWindow = 45.0f;
+        }
+        else if (settings.mode == 1)
         {
             persist = persist * 2;
             maxResidual *= 0.7f;
@@ -572,7 +587,7 @@ private:
         const float avgDb = (float) (10.0 * std::log10 (pAvg + 1e-20));
 
         // ---------------- candidatos (picos) ----------------
-        struct Cand { float bin; float db; float pnpr; bool harm; };
+        struct Cand { float bin; float db; float pnpr; bool harm; float rel; };
         Cand cands[16];
         int numCands = 0;
 
@@ -602,7 +617,7 @@ private:
             // Mantemos o candidato, mas ele só dispara se estiver crescendo rápido (uivo).
             const bool harm = hasHarmonics (binF, m, harmProm, harmWindow, nb);
 
-            Cand cd { binF, m, pnpr, harm };
+            Cand cd { binF, m, pnpr, harm, m - partnerLevel (binF, nb) };
             if (numCands < 16) cands[numCands++] = cd;
             else
             {
@@ -636,7 +651,7 @@ private:
             best->miss = 0;
             best->lastPnpr = cands[i].pnpr;
             best->harmonic = cands[i].harm;
-            best->push (cands[i].db);
+            best->push (cands[i].db, cands[i].rel);
         }
 
         for (auto& t : tracks)
@@ -655,19 +670,36 @@ private:
 #endif
             if (t.cooldown > 0 || t.histLen < 3) continue;
 
-            const int L = std::min (t.histLen, 10);
+            const int L = std::min (t.histLen, settings.mode == 2 ? 12 : 10);
             float slope, resid;
             fitLine (t.hist + (t.histLen - L), L, slope, resid);
 
             const bool steadyOrRising = ! t.harmonic && slope > -0.35f && resid < maxResidual;
-            const bool fastHowl = t.count >= 3 && resid < maxResidual * 2.0f
-                                  && (t.harmonic ? (slope > 2.5f && t.lastPnpr > 30.0f) : slope > 1.5f);
+            // Caminho rápido: uivo crescendo de forma linear em dB.
+            // Numa nota (voz, coro, instrumento) todos os harmônicos sobem juntos no ataque;
+            // na microfonia só aquela frequência sobe. Por isso, para picos com harmônicos,
+            // olhamos a subida do pico RELATIVA aos parceiros harmônicos.
+            float relSlope = slope, relResid = resid;
+            fitLine (t.rel + (t.histLen - L), L, relSlope, relResid);
+            const bool choir = settings.mode == 2;
+            const int needFrames = choir ? 12 : 8;
+            const float needSlope = choir ? 0.8f : 1.0f;
+            const bool fastHowl = t.harmonic
+                ? (t.count >= needFrames + 2 && L >= needFrames && relSlope > needSlope && slope > needSlope
+                   && resid < maxResidual && t.lastPnpr > 25.0f
+                   && t.hist[t.histLen - 1] > t.maxOld + 3.0f)   // está batendo recorde: não é batimento entre vozes
+                : (t.count >= (choir ? 5 : 3) && slope > 1.5f && relSlope > 1.0f && resid < maxResidual * 2.0f);
 
             if ((t.count >= persist && steadyOrRising) || fastHowl)
             {
+#ifdef SENTINELA_DEBUG
+                if (dbgPath) std::printf ("  path=%s harm=%d slope=%.2f resid=%.2f count=%d pnpr=%.1f\n", fastHowl ? "fast" : "steady",
+                                          (int) t.harmonic, slope, resid, t.count, t.lastPnpr);
+#endif
                 onFeedback (t.bin * (float) binHz, now);
                 t.count = 0;
                 t.histLen = 0;
+                t.maxOld = -200.0f;
                 t.cooldown = (int) std::round (0.16 * fs / hop);
             }
         }
@@ -687,6 +719,19 @@ private:
             n += 2;
         }
         return (float) (10.0 * std::log10 (p / n + 1e-20));
+    }
+
+    // Maior nível entre as posições 0,5x, 1,5x e 2x do pico (parceiros harmônicos).
+    float partnerLevel (float bin, int nb) const
+    {
+        float best = -200.0f;
+        for (float m : { 0.5f, 1.5f, 2.0f })
+        {
+            const int hk = (int) std::round (bin * m);
+            if (hk < 3 || hk > nb - 3) continue;
+            for (int d = -1; d <= 1; ++d) best = std::max (best, magDb[(size_t) (hk + d)]);
+        }
+        return best;
     }
 
     // PHPR: o pico faz parte de uma série harmônica (voz/instrumento)?
@@ -789,7 +834,10 @@ private:
         n.fixed = asFixed;
         n.freq = freqHz;
         n.q = settings.q;
-        n.targetDb = -std::min (settings.initialDepthDb, settings.maxDepthDb);
+        // No modo Coral o primeiro corte é mais suave (-3 dB): se for microfonia de verdade
+        // ele aprofunda em ~0,2 s; se for uma nota do coro, quase não se ouve.
+        const float firstCut = (settings.mode == 2 && ! asFixed) ? 3.0f : settings.initialDepthDb;
+        n.targetDb = -std::min (firstCut, settings.maxDepthDb);
         n.currentDb = 0;
         n.lastHit = now;
         n.created = now;
@@ -854,7 +902,7 @@ private:
     }
 
 public:
-    bool debugFrame = false;
+    bool debugFrame = false; bool dbgPath = false;
 private:
     static float lerp (float a, float b, float t) { return a + (b - a) * t; }
 
