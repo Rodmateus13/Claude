@@ -27,8 +27,8 @@ jobs:
         run: |
           Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval
-          $args = '--strictness-level 8 --validate-in-process --skip-gui-tests --timeout-ms 600000 "build\Sentinela_artefacts\Release\VST3\Sentinela.vst3"'
-          $p = Start-Process -FilePath .\pluginval\pluginval.exe -ArgumentList $args -Wait -PassThru -NoNewWindow
+          $pvArgs = '--strictness-level 8 --validate-in-process --skip-gui-tests --timeout-ms 600000 "build\Sentinela_artefacts\Release\VST3\Sentinela.vst3"'
+          $p = Start-Process -FilePath .\pluginval\pluginval.exe -ArgumentList $pvArgs -Wait -PassThru -NoNewWindow
           Write-Host "pluginval exit code: $($p.ExitCode)"
           exit $p.ExitCode
 
