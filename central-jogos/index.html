@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Central de Jogos</title>
+<meta name="claude:search" content="Central de jogos idle com dois jogos de gestão: Forno Infinito, uma pizzaria, e Ouro Negro, um campo de petróleo. Cada cartão mostra o progresso salvo e abre o jogo em tela cheia, com botão para voltar à central. Parece a tela inicial de um console portátil com cartuchos coloridos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fliperama de bolso, alegre e direto
+   IDEA: a prateleira de cartuchos de um console portátil
+   PICTURE: cada jogo é um cartucho grande com sua cena ilustrada
+   COLOUR and TYPE: fundo azul-noite, cada cartucho na cor do seu jogo, amarelo de destaque; Rubik
+   LAYOUT: título curto, cartuchos em grade que vira coluna no celular, jogo abre por cima em tela cheia */
+:root{color-scheme:light dark;--bg:light-dark(#2340a8,#0d1638);--ink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:900px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) calc(32px + env(safe-area-inset-bottom))}
+h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.lead{margin:0 0 24px;opacity:.85;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px}
+.cart{all:unset;cursor:pointer;display:flex;flex-direction:column;border-radius:22px 22px 14px 14px;overflow:hidden;background:var(--c);box-shadow:0 8px 0 var(--s),0 16px 30px #0006;transition:transform .15s}
+.cart:hover{transform:translateY(-4px)}.cart:active{transform:translateY(3px)}
+.cart:focus-visible{outline:4px solid #ffd23f;outline-offset:4px}
+.cart svg{display:block;width:100%;height:auto;aspect-ratio:16/10}
+.info{padding:14px 18px 18px;color:#fff}
+.info b{display:block;font-size:24px;line-height:1.1;font-weight:800}
+.info span{display:block;font-size:15px;opacity:.9}
+.prog{margin-top:10px;display:inline-block;background:#0004;border-radius:99px;padding:4px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.soon{border:3px dashed #fff5;border-radius:22px;display:grid;place-items:center;text-align:center;padding:24px;min-height:200px;opacity:.75}
+#play{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:9}
+#play.on{display:flex}
+#play iframe{flex:1;border:0;width:100%}
+#back{all:unset;cursor:pointer;background:#ffd23f;color:#1a1a1a;font-weight:800;padding:0 16px;min-height:44px;display:flex;align-items:center}
+#back:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+@media (prefers-reduced-motion:reduce){.cart{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Central de Jogos</h1>
+  <p class="lead">Escolha um jogo. Seu progresso fica salvo neste aparelho.</p>
+  <div class="grid">
+    <button class="cart" data-g="pizza.html" style="--c:#d8432f;--s:#8f2416">
+      <svg viewBox="0 0 320 200" aria-hidden="true">
+        <rect width="320" height="200" fill="#f3dfb8"/><rect width="320" height="58" fill="#a84a35"/>
+        <rect x="30" y="34" width="70" height="60" rx="12" fill="#b9b3a8"/><path d="M45 78a20 20 0 0 1 40 0z" fill="#2b1d16"/><path d="M52 78a13 13 0 0 1 26 0z" fill="#ff9b2f"/>
+        <rect x="120" y="120" width="190" height="34" rx="8" fill="#e0432f"/><rect x="120" y="120" width="190" height="12" rx="6" fill="#fff"/>
+        <defs><g id="pz"><ellipse cx="0" cy="0" rx="26" ry="12" fill="#e3a24f"/><ellipse cx="0" cy="-1" rx="20" ry="8.5" fill="#d23a26"/><ellipse cx="0" cy="-1.5" rx="17" ry="7" fill="#ffd25e"/><circle cx="-7" cy="-2" r="2.6" fill="#b5261a"/><circle cx="6" cy="-3" r="2.6" fill="#b5261a"/><circle cx="1" cy="2" r="2.6" fill="#b5261a"/></g></defs>
+        <use href="#pz" x="200" y="112"/><use href="#pz" x="200" y="104"/><use href="#pz" x="200" y="96"/>
+        <circle cx="70" cy="150" r="14" fill="#f0c29a"/><rect x="52" y="160" width="36" height="34" rx="12" fill="#1f8a70"/><circle cx="62" cy="134" r="8" fill="#fff"/><circle cx="70" cy="130" r="9" fill="#fff"/><circle cx="78" cy="134" r="8" fill="#fff"/>
+      </svg>
+      <div class="info"><b>Forno Infinito</b><span>Monte o império das pizzas, de filial em filial.</span><em class="prog" id="p-pizza">Novo jogo</em></div>
+    </button>
+    <button class="cart" data-g="petroleo.html" style="--c:#2a2622;--s:#000">
+      <svg viewBox="0 0 320 200" aria-hidden="true">
+        <defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f29b4b"/><stop offset="1" stop-color="#ffd98a"/></linearGradient></defs>
+        <rect width="320" height="200" fill="#d9b77f"/><rect width="320" height="80" fill="url(#sk)"/><circle cx="250" cy="52" r="20" fill="#fff3c4"/>
+        <path d="M20 80l12-40 12 40zM280 80l10-32 10 32z" fill="#3b2a22"/><rect y="76" width="320" height="8" fill="#3b2a22"/>
+        <rect x="60" y="150" width="120" height="16" rx="4" fill="#555"/><path d="M95 152l25-62 25 62" fill="none" stroke="#333" stroke-width="7"/>
+        <g transform="rotate(-12 120 90)"><rect x="66" y="84" width="104" height="14" rx="5" fill="#ffc21a"/><rect x="150" y="72" width="22" height="36" rx="7" fill="#e0a100"/></g>
+        <g fill="#2f2f2f"><rect x="215" y="150" width="26" height="22" rx="5"/><rect x="215" y="128" width="26" height="22" rx="5"/><rect x="245" y="150" width="26" height="22" rx="5"/></g>
+        <g fill="#ffc21a"><rect x="215" y="156" width="26" height="3"/><rect x="215" y="134" width="26" height="3"/><rect x="245" y="156" width="26" height="3"/></g>
+        <rect x="0" y="182" width="320" height="18" fill="#222"/><g fill="#ffc21a"><rect x="0" y="182" width="20" height="18"/><rect x="40" y="182" width="20" height="18"/><rect x="80" y="182" width="20" height="18"/><rect x="120" y="182" width="20" height="18"/><rect x="160" y="182" width="20" height="18"/><rect x="200" y="182" width="20" height="18"/><rect x="240" y="182" width="20" height="18"/><rect x="280" y="182" width="20" height="18"/></g>
+      </svg>
+      <div class="info"><b>Ouro Negro</b><span>Extraia petróleo e vire magnata, de campo em campo.</span><em class="prog" id="p-oil">Novo jogo</em></div>
+    </button>
+    <div class="soon">Mais jogos em breve</div>
+  </div>
+</main>
+<div id="play"><button id="back">← Central de Jogos</button><iframe id="fr" title="Jogo"></iframe></div>
+<script>
+{
+function fmt(n){if(n<1000)return String(Math.floor(n));const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return (n<100?n.toFixed(1).replace(/\.0$/,''):Math.floor(n))+u[i]}
+function prog(){
+ for(const[id,key,word]of[['p-pizza','forno-infinito-v1','Filial'],['p-oil','ouro-negro-v1','Campo']]){
+  let s=null;try{s=JSON.parse(localStorage.getItem(key))}catch(e){}
+  document.getElementById(id).textContent=s?`${word} ${s.idx+1} · ${fmt(s.money)} em caixa`:'Novo jogo'}}
+const play=document.getElementById('play'),fr=document.getElementById('fr');
+function open(g){fr.src=g;play.classList.add('on');setTimeout(()=>fr.focus(),100)}
+function close(){fr.src='about:blank';play.classList.remove('on');setTimeout(prog,300)}
+document.querySelectorAll('.cart').forEach(b=>b.onclick=()=>open(b.dataset.g));
+document.getElementById('back').onclick=close;
+prog();
+}
+</script>
+</body>
+</html>

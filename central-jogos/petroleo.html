@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ouro Negro</title>
+<meta name="claude:search" content="Jogo idle de petróleo em que você anda pelo campo, recolhe barris das bombas de extração e abastece a plataforma de carga para os caminhões-tanque. Gaste o dinheiro em quadrados de desbloqueio para abrir bombas, contratar peões, operador e porto de navios, e depois abra campos novos cada vez mais lucrativos. Simulador casual de magnata do petróleo com vista de cima.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bruto, industrial, divertido
+   IDEA: um campo de petróleo visto do alto, como um mapa de operação
+   PICTURE: o próprio campo em canvas, bombas balançando, fila de caminhões-tanque, navios no porto
+   COLOUR and TYPE: preto petróleo dominante, amarelo de segurança de destaque, verde do dinheiro; Rubik
+   LAYOUT: barra fina no topo, campo ocupando o resto, painel de melhorias subindo de baixo */
+:root{color-scheme:light dark;--bg:light-dark(#22201c,#121110);--ink:#fff;--yel:#ffc21a;--card:light-dark(#fbf7ee,#24221e);--cink:light-dark(#1d1a15,#f2ede2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+.top{display:flex;align-items:center;gap:10px;padding:10px max(3vw,12px)}
+.top h1{font-size:18px;line-height:1.05;margin:0;font-weight:800}
+.top small{display:block;font-size:13px;opacity:.8;font-weight:500}
+.cash{margin-left:auto;background:#fff;color:#1d1a15;border-radius:99px;padding:4px 14px 4px 6px;font-weight:800;font-size:19px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.cash i{width:30px;height:20px;border-radius:4px;background:#4caf50;box-shadow:inset 0 0 0 3px #2e7d32,inset 0 0 0 7px #8bd48e;display:inline-block}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;font-weight:800;background:var(--yel);color:#1d1a15;box-shadow:0 4px #a67900}
+button:active{transform:translateY(3px);box-shadow:0 1px #a67900}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{background:#8a8a8a;box-shadow:0 4px #555;color:#eee;cursor:default}
+.stage{flex:1;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--yel);color:#1d1a15;font-weight:800;padding:8px 18px;border-radius:99px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:14px;pointer-events:none;text-shadow:0 1px 3px #000}
+.sheet{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.on{display:flex}
+.panel{background:var(--card);color:var(--cink);width:min(520px,100%);border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.panel h2{margin:0 0 4px;font-size:26px;line-height:1.05}
+.panel p{margin:0 0 12px;font-size:15px;opacity:.8}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #8884}
+.row b{display:block;font-size:17px}.row span{font-size:14px;opacity:.75}
+.close{width:100%;margin-top:12px;background:#555;color:#fff;box-shadow:0 4px #222}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1 id="nm">Ouro Negro</h1><small id="sub">Campo 1</small></div>
+  <div class="cash"><i></i><span id="mo">0</span></div>
+  <button id="upb">Melhorias</button>
+</div>
+<div class="stage">
+  <canvas id="c" aria-label="Campo de petróleo. Arraste ou use as setas para andar."></canvas>
+  <div class="toast" id="to"></div>
+  <div class="hint" id="hi">Arraste para andar · pegue barris na bomba e leve à plataforma</div>
+</div>
+<div class="sheet" id="sh"><div class="panel" role="dialog" aria-labelledby="ph">
+  <h2 id="ph">Melhorias</h2><p id="pp"></p><div id="ul"></div>
+  <button class="close" id="cl">Voltar ao campo</button>
+</div></div>
+<script>
+{
+const W=360,H=640,KEY='ouro-negro-v1';
+const NAMES=['Poço do Sertão','Vale Seco','Pântano Negro','Deserto Vermelho','Mar Raso','Plataforma Azul','Gelo do Norte','Fossa Abissal','Cratera Lunar','Dunas de Marte'];
+const FLOORS=[['#d9b77f','#cfab70'],['#cdb48c','#c2a77c'],['#7f8a5a','#76814f'],['#d08a5c','#c47e50'],['#d8cc9c','#cdc08c'],['#9fb1ba','#93a6b0'],['#e6eef2','#d8e3e9'],['#5d6b7a','#53606e'],['#a9a9a9','#9c9c9c'],['#c56a44','#b85f3a']];
+const UPS=[
+ {k:'spd',n:'Botas de aço',d:l=>`Velocidade +${l*8}%`,max:20},
+ {k:'cap',n:'Carrinho de mão',d:l=>`Carrega ${4+l} barris`,max:26},
+ {k:'oven',n:'Broca de diamante',d:l=>`Um barril a cada ${ovenT().toFixed(1)}s`,max:20},
+ {k:'price',n:'Contrato melhor',d:l=>`Preço +${l*20}%`,max:999},
+ {k:'pat',n:'Frota maior',d:l=>`Caminhões levam até ${3+l}`,max:12}];
+let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0}};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S={...S,...s,up:{...S.up,...s.up}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+function fmt(n){if(n<1000)return String(Math.floor(n));const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return (n<100?n.toFixed(1).replace(/\.0$/,''):Math.floor(n))+u[i]}
+console.assert(fmt(5)==='5'&&fmt(1500)==='1.5K'&&fmt(2e6)==='2M','fmt');
+
+const mult=()=>3**S.idx;
+const price=()=>8*mult()*(1+.2*S.up.price)*(refi?1.5:1);
+const ovenT=()=>3.2*.9**S.up.oven;
+const pcap=()=>4+S.up.cap, hcap=()=>3+Math.floor(S.up.cap/2);
+const pspd=()=>110*(1+.08*S.up.spd);
+const upCost=u=>Math.ceil(50*1.65**S.up[u.k]*(1+S.idx*.5));
+
+const OX=[55,135,215,295];
+const UNL=[
+ {n:'Bomba 2',x:135,y:140,c:40,f:()=>pumps.push(pump(135))},
+ {n:'Peão',x:30,y:240,c:90,f:()=>helpers.push(helper())},
+ {n:'Operador',x:250,y:290,c:150,f:()=>oper=1},
+ {n:'Tanques',x:70,y:470,c:250,f:()=>tanks=1},
+ {n:'Bomba 3',x:215,y:140,c:400,f:()=>pumps.push(pump(215))},
+ {n:'Porto',x:290,y:400,c:650,f:()=>port={n:0}},
+ {n:'Peão 2',x:30,y:240,c:1000,f:()=>helpers.push(helper())},
+ {n:'Bomba 4',x:295,y:140,c:1400,f:()=>pumps.push(pump(295))},
+ {n:'Refinaria',x:90,y:600,c:2000,f:()=>refi=1},
+ {n:'Peão 3',x:30,y:240,c:2800,f:()=>helpers.push(helper())},
+ {n:'Novo campo!',x:270,y:600,c:4500,f:()=>{S.idx++;S.un=0;build();toast('Bem-vindo a '+name()+'!')}}];
+const padCost=()=>UNL[S.un].c*mult();
+const name=()=>NAMES[S.idx]||('Campo Estelar '+(S.idx-NAMES.length+2));
+
+let P,pumps,dock,port,trucks,ships,helpers,piles,oper,refi,tanks,fl,spawnT,shipT;
+const pump=x=>({x,n:0,t:0});
+const helper=()=>({x:30,y:240,c:0,t:0,m:'get',o:null,d:null,col:['#3b82c4','#8a4fd1','#2e9e5b'][helpers.length%3]});
+function build(){
+ P={x:140,y:260,c:0,t:0,face:1};pumps=[pump(55)];dock={n:0};port=null;trucks=[];ships=[];helpers=[];
+ piles=[{x:262,y:355,v:0},{x:300,y:520,v:0}];oper=refi=tanks=0;fl=[];spawnT=1;shipT=3;
+ for(let i=0;i<S.un;i++)UNL[i].f();
+ document.getElementById('nm').textContent=name();
+ document.getElementById('sub').textContent=`Campo ${S.idx+1} · preços ×${fmt(mult())}`;
+}
+
+const keys={};let joy=null;
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+cv.addEventListener('pointerdown',e=>{joy={sx:e.clientX,sy:e.clientY,dx:0,dy:0};cv.setPointerCapture(e.pointerId);document.getElementById('hi').style.display='none'});
+cv.addEventListener('pointermove',e=>{if(joy){joy.dx=e.clientX-joy.sx;joy.dy=e.clientY-joy.sy}});
+const up=()=>joy=null;cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+
+let sc=1,ox=0,oy=0,dpr=1;
+function resize(){const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;sc=Math.min(r.width/W,r.height/H);ox=(r.width-W*sc)/2;oy=(r.height-H*sc)/2}
+const ro=new ResizeObserver(resize);ro.observe(cv);
+
+const near=(a,x,y,r)=>Math.hypot(a.x-x,a.y-y)<r;
+function mv(o,tx,ty,sp,dt){const dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy);if(d<3)return true;const s=Math.min(d,sp*dt);o.x+=dx/d*s;o.y+=dy/d*s;if(Math.abs(dx)>1)o.face=Math.sign(dx);return false}
+const blocked=(x,y)=>x<14||x>(port?318:346)||y<130||y>628||(x>32&&x<238&&y>332&&y<378)||(tanks&&x>22&&x<128&&y>500&&y<570);
+const staffed=()=>oper||near(P,180,318,30);
+const fly=(x,y,s,c)=>fl.push({x,y,s,c,t:1});
+let tt=0;function toast(s){const t=document.getElementById('to');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+
+function step(dt){
+ let vx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),vy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+ if(joy){const l=Math.hypot(joy.dx,joy.dy);if(l>6){vx=joy.dx/Math.max(l,40);vy=joy.dy/Math.max(l,40)}}
+ const l=Math.hypot(vx,vy);if(l>1){vx/=l;vy/=l}
+ const sp=pspd()*dt,nx=P.x+vx*sp,ny=P.y+vy*sp;
+ if(!blocked(nx,P.y))P.x=nx;if(!blocked(P.x,ny))P.y=ny;if(vx)P.face=Math.sign(vx);
+ P.t+=dt;
+ for(const o of pumps)if(near(P,o.x,140,30)&&o.n>0&&P.c<pcap()&&P.t>.12){o.n--;P.c++;P.t=0}
+ if(P.c>0&&P.t>.1){
+  if(near(P,70,322,32)&&dock.n<40){P.c--;dock.n++;P.t=0}
+  else if(port&&near(P,300,460,32)&&port.n<40){P.c--;port.n++;P.t=0}}
+ for(const p of piles)if(p.v>0&&near(P,p.x,p.y,36)){S.money+=p.v;fly(p.x,p.y-20,'+'+fmt(p.v),'#9cf59f');p.v=0}
+ const pd=UNL[S.un];
+ if(pd&&near(P,pd.x,pd.y,26)&&S.money>0){
+  const c=padCost(),pay=Math.min(S.money,c-S.paid,Math.max(c*dt/1.4,1));S.money-=pay;S.paid+=pay;
+  if(S.paid>=c){S.paid=0;S.un++;toast(pd.n+' desbloqueado!');pd.f();save()}}
+ for(const o of pumps)if(o.n<8&&(o.t+=dt)>ovenT()){o.t=0;o.n++}
+ for(const h of helpers){
+  h.t+=dt;
+  if(h.m==='get'){
+   h.o=h.o||pumps.reduce((a,b)=>b.n>a.n?b:a);
+   if(mv(h,h.o.x,142,80,dt)&&h.t>.25){if(h.o.n>0){h.o.n--;h.c++;h.t=0}if(h.c>=hcap()||(h.o.n===0&&h.c>0)){h.m='put';h.o=null}}
+  }else{
+   h.d=h.d||(port&&port.n<dock.n?{x:300,y:460,s:port}:{x:70,y:322,s:dock});
+   if(mv(h,h.d.x,h.d.y,80,dt)&&h.t>.15){if(h.c>0&&h.d.s.n<40){h.c--;h.d.s.n++;h.t=0}if(!h.c){h.m='get';h.d=null}}}}
+ // tanker trucks queue at the dock
+ if((spawnT-=dt)<0){spawnT=(tanks?2.2:3.6)*(.7+Math.random()*.6);if(trucks.filter(c=>!c.out).length<(tanks?5:4))
+  trucks.push({x:180,y:700,want:1+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,col:`hsl(${Math.random()*360|0} 55% 50%)`})}
+ let qi=0;
+ for(const c of trucks){
+  if(c.out){if(mv(c,180,720,130,dt))c.gone=1;continue}
+  const at=mv(c,180,410+qi*48,110,dt);
+  if(qi===0&&at&&staffed()&&dock.n>0&&(c.t+=dt)>.3){c.t=0;dock.n--;c.got++;
+   if(c.got>=c.want){piles[0].v+=price()*c.want*(tanks?1.2:1);c.out=1;fly(c.x,c.y-30,'✔','#9cf59f')}}
+  qi++}
+ trucks=trucks.filter(c=>!c.gone);
+ if(port){
+  if((shipT-=dt)<0){shipT=5+Math.random()*3;if(ships.filter(c=>!c.out).length<3)ships.push({y:720,want:4+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,col:`hsl(${Math.random()*360|0} 55% 45%)`})}
+  let ci=0;
+  for(const c of ships){
+   if(c.out){c.y-=120*dt;if(c.y<-80)c.gone=1;continue}
+   const ty=460+ci*76,d=ty-c.y;c.y+=Math.sign(d)*Math.min(Math.abs(d),100*dt);
+   if(ci===0&&Math.abs(d)<2&&port.n>0&&(c.t+=dt)>.35){c.t=0;port.n--;c.got++;if(c.got>=c.want){piles[1].v+=price()*c.want*2;c.out=1}}
+   ci++}
+  ships=ships.filter(c=>!c.gone)}
+ for(const f of fl){f.t-=dt;f.y-=30*dt}fl=fl.filter(f=>f.t>0);
+}
+
+// ---------- drawing ----------
+const rr=(x,y,w,h,r)=>{cx.beginPath();cx.roundRect(x,y,w,h,r)};
+const ell=(x,y,a,b)=>{cx.beginPath();cx.ellipse(x,y,a,b,0,0,7)};
+function barrel(x,y){cx.fillStyle='#1b1b1b';rr(x-8,y-9,16,11,3);cx.fill();cx.fillStyle='#2f2f2f';rr(x-7,y-9,14,11,3);cx.fill();
+ cx.fillStyle='#ffc21a';cx.fillRect(x-7,y-6,14,2);cx.fillRect(x-7,y-2,14,2);cx.fillStyle='#555';ell(x,y-9,7,2.4);cx.fill()}
+function stack(x,y,n){n=Math.min(n,14);for(let i=0;i<n;i++)barrel(x,y-i*6)}
+function guy(x,y,suit,hat,carry,face){
+ cx.fillStyle='#0003';ell(x,y+2,12,5);cx.fill();
+ const b=Math.sin(perf/90+x);
+ cx.fillStyle='#3a2a1a';rr(x-7,y-8,5,9,2);cx.fill();rr(x+2,y-8,5,9,2);cx.fill();
+ cx.fillStyle=suit;rr(x-10,y-25+b,20,19,7);cx.fill();
+ cx.fillStyle='#fff6';cx.fillRect(x-10,y-15+b,20,2);
+ cx.fillStyle='#e7b48c';cx.beginPath();cx.arc(x,y-31+b,8,0,7);cx.fill();
+ cx.fillStyle='#2a1d12';cx.beginPath();cx.arc(x+3*face,y-32+b,1.3,0,7);cx.fill();
+ cx.fillStyle=hat;cx.beginPath();cx.arc(x,y-34+b,8.5,Math.PI,0);cx.fill();cx.fillRect(x-11,y-35+b,22,3);
+ if(carry>0)stack(x,y-44+b,carry);
+}
+function bubble(x,y,n){rr(x-20,y-16,40,22,10);cx.fillStyle='#fff';cx.fill();cx.beginPath();cx.moveTo(x-16,y);cx.lineTo(x-24,y+4);cx.lineTo(x-14,y+4);cx.fill();
+ barrel(x-8,y+1);cx.fillStyle='#1d1a15';cx.font='800 14px Rubik,sans-serif';cx.textAlign='left';cx.fillText(n,x+5,y)}
+function label(s,x,y,sz,col){cx.font=`800 ${sz}px Rubik,sans-serif`;cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='#000a';cx.strokeText(s,x,y);cx.fillStyle=col||'#fff';cx.fillText(s,x,y)}
+function truck(x,y,col,got,want){
+ cx.fillStyle='#0003';rr(x-12,y-16,26,48,6);cx.fill();
+ cx.fillStyle='#d8d8d8';rr(x-11,y-6,22,34,8);cx.fill();cx.fillStyle='#b8b8b8';cx.fillRect(x-11,y+4,22,3);cx.fillRect(x-11,y+16,22,3);
+ cx.fillStyle='#222';cx.globalAlpha=.85;rr(x-9,y+27-22*Math.min(1,got/want),18,22*Math.min(1,got/want),4);cx.fill();cx.globalAlpha=1;
+ cx.fillStyle=col;rr(x-11,y-22,22,16,5);cx.fill();cx.fillStyle='#bfe3ff';rr(x-8,y-21,16,6,2);cx.fill();
+}
+
+let perf=0;
+function draw(){
+ cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);
+ cx.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+ const fc=FLOORS[S.idx%FLOORS.length];
+ for(let y=60;y<H;y+=30)for(let x=0;x<W;x+=30){cx.fillStyle=((x+y)/30)%2?fc[0]:fc[1];cx.fillRect(x,y,30,30)}
+ // oil puddles for texture
+ cx.fillStyle='#0002';for(const[x,y,a]of[[300,250,16],[40,410,11],[250,600,13],[120,200,9]]){ell(x,y,a,a*.45);cx.fill()}
+ // horizon: sky and distant derricks
+ const g=cx.createLinearGradient(0,0,0,64);g.addColorStop(0,'#f29b4b');g.addColorStop(1,'#ffd98a');cx.fillStyle=g;cx.fillRect(0,0,W,64);
+ cx.fillStyle='#3b2a22';for(const x of[30,95,190,250,330]){cx.beginPath();cx.moveTo(x-10,64);cx.lineTo(x,26);cx.lineTo(x+10,64);cx.fill()}
+ cx.fillRect(0,56,W,8);
+ // fence along the top
+ cx.fillStyle='#6b6b6b';cx.fillRect(0,64,W,3);
+ // water port
+ if(port){cx.fillStyle='#1f5f8b';cx.fillRect(330,0,30,H);cx.fillStyle='#ffffff30';for(let y=(perf/40)%30;y<H;y+=30)cx.fillRect(334+(y%3)*6,y,10,2);
+  cx.fillStyle='#7a5a3a';cx.fillRect(318,425,14,70);stack(304,470,port.n);label('Porto',300,418,12)}
+ // storage tanks
+ if(tanks)for(const[x,y]of[[50,535],[105,550]]){cx.fillStyle='#0003';ell(x+3,y+4,24,12);cx.fill();cx.fillStyle='#e3e3e3';cx.beginPath();cx.arc(x,y,23,0,7);cx.fill();cx.fillStyle='#c4c4c4';cx.beginPath();cx.arc(x,y,16,0,7);cx.fill();cx.fillStyle='#ffc21a';cx.fillRect(x-23,y-2,46,4)}
+ // refinery
+ if(refi){for(const x of[18,342]){if(port&&x>300)continue;cx.fillStyle='#777';cx.fillRect(x-6,74,12,44);cx.fillStyle='#e33';cx.fillRect(x-6,80,12,4);
+  const f=4+2*Math.sin(perf/80+x);cx.fillStyle='#ff9b2f';cx.beginPath();cx.ellipse(x,70-f,4,f+3,0,0,7);cx.fill()}}
+ // pumpjacks
+ for(const x of OX){const o=pumps.find(o=>o.x===x);if(!o)continue;
+  cx.fillStyle='#0003';rr(x-30,116,62,12,4);cx.fill();cx.fillStyle='#555';rr(x-30,110,60,12,3);cx.fill();
+  cx.fillStyle='#333';cx.beginPath();cx.moveTo(x-14,112);cx.lineTo(x,74);cx.lineTo(x+14,112);cx.lineWidth=4;cx.strokeStyle='#333';cx.stroke();
+  const a=Math.sin(perf/350+x)*.28;cx.save();cx.translate(x,76);cx.rotate(a);
+  cx.fillStyle='#ffc21a';rr(-30,-4,52,8,3);cx.fill();cx.fillStyle='#e0a100';rr(16,-10,12,20,4);cx.fill();cx.fillStyle='#333';cx.fillRect(-32,-6,8,12);cx.restore();
+  cx.strokeStyle='#222';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(x+22,76+Math.sin(a)*22);cx.lineTo(x+22,112);cx.stroke();
+  cx.fillStyle='#c62828';cx.beginPath();cx.arc(x-24,104,6,0,7);cx.fill();
+  cx.fillStyle='#fff8';rr(x-20,126,40,5,2);cx.fill();cx.fillStyle='#ffc21a';rr(x-20,126,40*(o.t/ovenT()),5,2);cx.fill();
+  stack(x,156,o.n)}
+ // unlock pad
+ const pd=UNL[S.un];
+ if(pd){const c=padCost(),p=S.paid/c,pul=1+.04*Math.sin(perf/180);
+  cx.save();cx.translate(pd.x,pd.y);cx.scale(pul,pul);cx.fillStyle='#0005';rr(-26,-20,52,40,8);cx.fill();cx.fillStyle='#4caf50';rr(-26,20-40*p,52,40*p,8);cx.fill();
+  cx.setLineDash([6,4]);cx.lineWidth=2.5;cx.strokeStyle='#ffc21a';rr(-26,-20,52,40,8);cx.stroke();cx.setLineDash([]);cx.restore();
+  label(pd.n,pd.x,pd.y-26,13);label(fmt(c-S.paid),pd.x,pd.y+6,15,'#9cf59f')}
+ // loading dock
+ cx.fillStyle='#0004';rr(36,344,200,38,6);cx.fill();cx.fillStyle='#8f8f8f';rr(36,336,200,38,6);cx.fill();
+ for(let x=36;x<236;x+=16){cx.fillStyle=(x/16)%2?'#ffc21a':'#222';cx.fillRect(x,366,16,8)}
+ cx.fillStyle='#777';rr(52,306,36,16,3);cx.fill();stack(70,350,dock.n);label('Plataforma',70,300,12);
+ cx.fillStyle='#2b4a6b';rr(164,322,32,22,4);cx.fill();cx.fillStyle='#9fd7ff';rr(168,326,24,8,2);cx.fill();
+ if(!oper){label('Operar',180,290,12);cx.strokeStyle=staffed()?'#4caf50':'#fff9';cx.lineWidth=2;cx.setLineDash([4,4]);cx.beginPath();cx.arc(180,316,22,0,7);cx.stroke();cx.setLineDash([])}
+ // cash piles = green bills
+ for(const p of piles){if(p.v<=0)continue;const n=Math.min(12,2+Math.log10(p.v/price()+1)*5|0);for(let i=0;i<n;i++){const bx=p.x+(i%3-1)*10,by=p.y-(i/3|0)*4;cx.fillStyle='#2e7d32';rr(bx-8,by-3,16,8,2);cx.fill();cx.fillStyle='#5cbf60';rr(bx-8,by-5,16,8,2);cx.fill();cx.fillStyle='#d6b25a';cx.fillRect(bx-1,by-5,2,8)}}
+ // trucks + people sorted by y
+ const ppl=[...trucks.map(c=>({y:c.y,f:()=>{truck(c.x,c.y,c.col,c.got,c.want);if(!c.out&&c.y<620)bubble(c.x+38,c.y-4,c.want-c.got)}})),
+  ...helpers.map(h=>({y:h.y,f:()=>guy(h.x,h.y,h.col,'#ffc21a',h.c,h.face||1)})),
+  {y:P.y,f:()=>guy(P.x,P.y,'#e8681d','#ffe14d',P.c,P.face)}];
+ if(oper)ppl.push({y:318,f:()=>guy(180,318,'#2b4a6b','#fff',0,1)});
+ ppl.sort((a,b)=>a.y-b.y).forEach(p=>p.f());
+ if(P.c>=pcap())label('CHEIO',P.x,P.y-56-Math.min(P.c,14)*6,12,'#ffc21a');
+ for(const c of ships){const y=c.y;cx.fillStyle='#0003';rr(334,y-30,24,66,10);cx.fill();cx.fillStyle=c.col;cx.beginPath();cx.moveTo(345,y-38);cx.lineTo(357,y-22);cx.lineTo(357,y+30);cx.lineTo(333,y+30);cx.lineTo(333,y-22);cx.fill();
+  cx.fillStyle='#ddd';rr(337,y+14,16,12,2);cx.fill();cx.fillStyle='#444';for(let i=0;i<3;i++){cx.beginPath();cx.arc(345,y-14+i*10,4,0,7);cx.fill()}
+  if(!c.out&&c.y<620)bubble(310,y-40,c.want-c.got)}
+ for(const f of fl){cx.globalAlpha=Math.min(1,f.t*2);label(f.s,f.x,f.y,16,f.c);cx.globalAlpha=1}
+ if(joy){cx.setTransform(dpr,0,0,dpr,0,0);const r=cv.getBoundingClientRect(),x=joy.sx-r.left,y=joy.sy-r.top;cx.strokeStyle='#fff8';cx.lineWidth=3;cx.beginPath();cx.arc(x,y,40,0,7);cx.stroke();
+  const l=Math.min(40,Math.hypot(joy.dx,joy.dy)),a=Math.atan2(joy.dy,joy.dx);cx.fillStyle='#fffa';cx.beginPath();cx.arc(x+Math.cos(a)*l,y+Math.sin(a)*l,16,0,7);cx.fill()}
+}
+
+const sh=document.getElementById('sh'),ul=document.getElementById('ul');
+function renderUps(){
+ document.getElementById('pp').textContent=`${name()} · cada barril vale ${fmt(price())} · melhorias valem para todos os campos`;
+ ul.innerHTML=UPS.map((u,i)=>{const l=S.up[u.k],mx=l>=u.max,c=upCost(u);return `<div class="row"><div><b>${u.n} · nível ${l}</b><span>${u.d(l)}</span></div><button data-i="${i}" ${mx||S.money<c?'disabled':''}>${mx?'Máx.':fmt(c)}</button></div>`}).join('')}
+ul.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const u=UPS[b.dataset.i],c=upCost(u);if(S.money>=c&&S.up[u.k]<u.max){S.money-=c;S.up[u.k]++;save();renderUps()}});
+document.getElementById('upb').onclick=()=>{renderUps();sh.classList.add('on');document.getElementById('cl').focus()};
+document.getElementById('cl').onclick=()=>sh.classList.remove('on');
+sh.addEventListener('click',e=>{if(e.target===sh)sh.classList.remove('on')});
+addEventListener('keydown',e=>{if(e.key==='Escape')sh.classList.remove('on')});
+
+build();resize();
+const mo=document.getElementById('mo');let last=performance.now(),saveT=0;
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;perf=t;step(dt);draw();mo.textContent=fmt(S.money);
+ if((saveT+=dt)>3){saveT=0;save()}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+addEventListener('pagehide',save);
+}
+</script>
+</body>
+</html>
