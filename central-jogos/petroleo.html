@@ -39,8 +39,8 @@ window.GAME={
   {n:'Peão 3',k:'helper',x:30,y:240,c:2800},{n:'Novo campo!',k:'next',x:270,y:600,c:4500}],
  item({cx,rr,ell},x,y){cx.fillStyle='#1b1b1b';rr(x-8,y-9,16,11,3);cx.fill();cx.fillStyle='#2f2f2f';rr(x-7,y-9,14,11,3);cx.fill();
   cx.fillStyle='#ffc21a';cx.fillRect(x-7,y-6,14,2);cx.fillRect(x-7,y-2,14,2);cx.fillStyle='#555';ell(x,y-9,7,2.4);cx.fill()},
- back({cx,rr,ell,fc,F,W,H,perf}){
-  for(let y=60;y<H;y+=30)for(let x=0;x<W;x+=30){cx.fillStyle=((x+y)/30)%2?fc[0]:fc[1];cx.fillRect(x,y,30,30)}
+ back({floor,cx,rr,ell,fc,F,W,H,perf}){
+  floor()
   cx.fillStyle='#0002';for(const[x,y,a]of[[300,250,16],[40,410,11],[250,600,13],[120,200,9]]){ell(x,y,a,a*.45);cx.fill()}
   const g=cx.createLinearGradient(0,0,0,64);g.addColorStop(0,'#f29b4b');g.addColorStop(1,'#ffd98a');cx.fillStyle=g;cx.fillRect(0,0,W,64);
   cx.fillStyle='#fff3c4';cx.beginPath();cx.arc(260,40,14,0,7);cx.fill();
