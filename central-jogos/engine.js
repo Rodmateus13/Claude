@@ -14,7 +14,7 @@ document.body.insertAdjacentHTML('afterbegin',`
 const $=id=>document.getElementById(id);
 
 // ---------- save ----------
-let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0},rate:0,last:0,mute:0};
+let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0,hspd:0,hcap:0},rate:0,last:0,mute:0,br:[]};
 try{const s=JSON.parse(localStorage.getItem(G.key));if(s)S={...S,...s,up:{...S.up,...s.up}}}catch(e){}
 // remote copy: through the hub's db when opened inside it, else directly; never written before the first read answers
 const inHub=window.parent!==window,remote={ok:false,last:''};
@@ -42,13 +42,20 @@ sndB.onclick=()=>{S.mute^=1;paintSnd();audio();save(1)};
 const mult=()=>3**S.idx;
 const price=()=>G.price*mult()*(1+.2*S.up.price)*(F.deco?1.5:1);
 const prodT=()=>G.prodT*.9**S.up.oven;
-const pcap=()=>4+S.up.cap,hcap=()=>3+Math.floor(S.up.cap/2);
+const pcap=()=>4+S.up.cap,hcap=()=>3+Math.floor(S.up.cap/2)+S.up.hcap;
+const hspd=()=>80*(1+.1*S.up.hspd),serveT=()=>.3/(1+.08*S.up.hspd);
 const pspd=()=>110*(1+.08*S.up.spd);
 const upCost=k=>Math.ceil(G.upBase*1.65**S.up[k]*(1+S.idx*.5));
-const UPS=[['spd',l=>`Velocidade +${l*8}%`,20],['cap',l=>`Carrega ${4+l} ${G.items}`,26],['oven',()=>`Produz 1 a cada ${prodT().toFixed(1)}s`,20],['price',l=>`Preço +${l*20}%`,999],['pat',l=>`Pedidos de até ${3+l} ${G.items}`,12]];
+const UPS=[['spd',l=>`Velocidade +${l*8}%`,20],['cap',l=>`Carrega ${4+l} ${G.items}`,26],['oven',()=>`Produz 1 a cada ${prodT().toFixed(1)}s`,20],['price',l=>`Preço +${l*20}%`,999],['pat',l=>`Pedidos de até ${3+l} ${G.items}`,12],
+ ['hspd',l=>`Equipe ${l*10}% mais rápida, atendimento ${l*8}% mais rápido`,20],['hcap',()=>`Cada ajudante carrega ${hcap()} ${G.items}`,20]];
 const UNL=G.unl;
 const padCost=()=>UNL[S.un].c*mult();
-const name=()=>G.names[S.idx]||(G.extraName+' '+(S.idx-G.names.length+2));
+const name=(i=S.idx)=>G.names[i]||(G.extraName+' '+(i-G.names.length+2));
+// finished branches keep earning on their own; investing in one adds its base rate again
+const brRate=i=>G.price*3**i*1.5*(1+(S.br[i]||0))*(1+.2*S.up.price);
+const brCost=i=>Math.ceil(G.price*3**i*100*1.8**(S.br[i]||0));
+const OLD=G.unit==='Filial'?['Minhas filiais','sozinhas','suas filiais']:['Meus campos','sozinhos','seus campos antigos'];
+const passive=()=>{let r=0;for(let i=0;i<S.idx;i++)r+=brRate(i);return r};
 
 // ---------- world ----------
 let P,st,dock,F,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
@@ -59,7 +66,7 @@ function build(){
  P={x:140,y:260,c:0,t:0,face:1};st=[mkSt(55)];dock={n:0,pop:0};F={staff:0,boost:0,deco:0,lane:null};
  custs=[];vehs=[];helpers=[];piles=[{x:262,y:355,v:0},{x:300,y:520,v:0}];fl=[];parts=[];spawnT=1;vehT=3;
  for(let i=0;i<S.un;i++)apply(UNL[i]);
- $('nm').textContent=name();$('sub').textContent=`${G.unit} ${S.idx+1} · preços ×${fmt(mult())}`;bar();
+ $('nm').textContent=name();sub();bar();
 }
 function bar(){const u=UNL[S.un],n=UNL.length;$('barf').style.width=(S.un/(n-1)*100)+'%';$('barl').textContent=`${S.un}/${n-1} · próximo: ${u.n}`}
 
@@ -90,7 +97,9 @@ function coinsTo(x,y){const cr=cv.getBoundingClientRect(),mr=$('cash').getBoundi
  for(let i=0;i<7;i++)parts.push({fx:x+(Math.random()-.5)*20,fy:y,tx,ty,t:.55+i*.05,t0:.55+i*.05})}
 function bump(){const c=$('cash');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
 
+function sub(){const p=passive();$('sub').textContent=`${G.unit} ${S.idx+1} · preços ×${fmt(mult())}`+(p?` · +${fmt(p)}/s`:'')}
 function step(dt){
+ S.money+=passive()*dt;
  let vx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),vy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
  if(joy){const l=Math.hypot(joy.dx,joy.dy);if(l>6){vx=joy.dx/Math.max(l,40);vy=joy.dy/Math.max(l,40)}}
  const l=Math.hypot(vx,vy);if(l>1){vx/=l;vy/=l}
@@ -114,10 +123,10 @@ function step(dt){
   h.t+=dt;
   if(h.m==='get'){
    h.o=h.o||st.reduce((a,b)=>b.n>a.n?b:a);
-   if(mv(h,h.o.x,142,80,dt)&&h.t>.25){if(h.o.n>0){h.o.n--;h.c++;h.t=0}if(h.c>=hcap()||(h.o.n===0&&h.c>0)){h.m='put';h.o=null}}
+   if(mv(h,h.o.x,142,hspd(),dt)&&h.t>.25){if(h.o.n>0){h.o.n--;h.c++;h.t=0}if(h.c>=hcap()||(h.o.n===0&&h.c>0)){h.m='put';h.o=null}}
   }else{
    h.d=h.d||(F.lane&&F.lane.n<dock.n?{x:300,y:460,s:F.lane}:{x:70,y:322,s:dock});
-   if(mv(h,h.d.x,h.d.y,80,dt)&&h.t>.15){if(h.c>0&&h.d.s.n<40){h.c--;h.d.s.n++;h.d.s.pop=1;h.t=0}if(!h.c){h.m='get';h.d=null}}}}
+   if(mv(h,h.d.x,h.d.y,hspd(),dt)&&h.t>.15){if(h.c>0&&h.d.s.n<40){h.c--;h.d.s.n++;h.d.s.pop=1;h.t=0}if(!h.c){h.m='get';h.d=null}}}}
  // walk-in customers
  if((spawnT-=dt)<0){spawnT=(F.boost?2:3.4)*(.7+Math.random()*.6);if(custs.filter(c=>!c.out).length<(F.boost?G.qMax[1]:G.qMax[0]))
   custs.push({x:180,y:700,want:1+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,face:1,col:`hsl(${Math.random()*360|0} 60% 55%)`,v:Math.random()})}
@@ -125,7 +134,7 @@ function step(dt){
  for(const c of custs){
   if(c.out){if(mv(c,180,720,G.cSpeed,dt))c.gone=1;continue}
   const at=mv(c,180,G.qY+qi*G.qGap,G.cSpeed,dt);
-  if(qi===0&&at&&staffed()&&dock.n>0&&(c.t+=dt)>.3){c.t=0;dock.n--;c.got++;
+  if(qi===0&&at&&staffed()&&dock.n>0&&(c.t+=dt)>(F.staff?serveT():.3)){c.t=0;dock.n--;c.got++;
    if(c.got>=c.want){const v=price()*c.want*(F.boost?1.2:1);piles[0].v+=v;secInc+=v;c.out=1;fly(c.x,c.y-50,G.happy,'#fff');SFX.sell()}}
   qi++}
  custs=custs.filter(c=>!c.gone);
@@ -227,8 +236,11 @@ function draw(){
 const sh=$('sh'),ul=$('ul');
 function renderUps(){
  $('pp').textContent=`${name()} · cada ${G.item1} vale ${fmt(price())} · melhorias valem para sempre`;
- ul.innerHTML=UPS.map(([k,d,mx])=>{const l=S.up[k],m=l>=mx,c=upCost(k);return `<div class="row"><div><b>${G.ups[k]} · nível ${l}</b><span>${d(l)}</span></div><button data-k="${k}" ${m||S.money<c?'disabled':''}>${m?'Máx.':fmt(c)}</button></div>`}).join('')}
-ul.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k,u=UPS.find(u=>u[0]===k),c=upCost(k);
+ ul.innerHTML=UPS.map(([k,d,mx])=>{const l=S.up[k],m=l>=mx,c=upCost(k);return `<div class="row"><div><b>${G.ups[k]} · nível ${l}</b><span>${d(l)}</span></div><button data-k="${k}" ${m||S.money<c?'disabled':''}>${m?'Máx.':fmt(c)}</button></div>`}).join('')
+  +(S.idx?`<h2 style="margin-top:18px">${OLD[0]}</h2><p>Rendem ${OLD[1]}, mesmo com o jogo fechado. Total: +${fmt(passive())}/s</p>`
+  +Array.from({length:S.idx},(_,i)=>{const c=brCost(i);return `<div class="row"><div><b>${name(i)} · nível ${(S.br[i]||0)+1}</b><span>Rende +${fmt(brRate(i))}/s · investir: +${fmt(brRate(i)/(1+(S.br[i]||0)))}/s</span></div><button data-b="${i}" ${S.money<c?'disabled':''}>${fmt(c)}</button></div>`}).join(''):'')}
+ul.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.b!==undefined){const i=+b.dataset.b,c=brCost(i);if(S.money>=c){S.money-=c;S.br[i]=(S.br[i]||0)+1;SFX.up();save(1);sub();renderUps()}return}const k=b.dataset.k,u=UPS.find(u=>u[0]===k),c=upCost(k);
  if(S.money>=c&&S.up[k]<u[2]){S.money-=c;S.up[k]++;SFX.up();save(1);renderUps()}});
 $('upb').onclick=()=>{audio();renderUps();sh.classList.add('on');$('cl').focus()};
 $('cl').onclick=()=>sh.classList.remove('on');
@@ -238,9 +250,9 @@ addEventListener('keydown',e=>{if(e.key==='Escape')sh.classList.remove('on')});
 // ---------- offline earnings: half the automated rate, up to 2 hours ----------
 let welcomed=0;
 function welcome(){welcomed=1;
- const away=S.last?Math.min(7200,(Date.now()-S.last)/1000):0,gain=Math.floor(S.rate*away*.5);
+ const away=S.last?Math.min(7200,(Date.now()-S.last)/1000):0,gain=Math.floor((S.rate*.5+passive())*away);
  if(away>60&&gain>0){
-  $('ot').textContent=`Sua equipe trabalhou por ${away>=3600?Math.floor(away/3600)+'h '+Math.floor(away%3600/60)+'min':Math.floor(away/60)+' min'} enquanto você estava fora.`;
+  $('ot').textContent=`${S.idx?'Sua equipe e '+OLD[2]+' trabalharam':'Sua equipe trabalhou'} por ${away>=3600?Math.floor(away/3600)+'h '+Math.floor(away%3600/60)+'min':Math.floor(away/60)+' min'} enquanto você estava fora.`;
   $('ov').textContent='+'+fmt(gain);$('off').classList.add('on');
   $('ob').onclick=()=>{audio();S.money+=gain;SFX.cash();bump();$('off').classList.remove('on');save(1)}}}
 build();resize();if(S.last)welcome();
@@ -249,7 +261,7 @@ else if(window.Cloud)Cloud.load(G.key).then(r=>r.ok&&adopt(r.s));
 
 const mo=$('mo'),dot=$('dot');let last=performance.now(),saveT=0,pushT=0,dotT=0;
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;perf=t;step(dt);draw();mo.textContent=fmt(S.money);
- if((dotT+=dt)>.5){dotT=0;dot.hidden=!UPS.some(([k,,mx])=>S.up[k]<mx&&S.money>=upCost(k))}
+ if((dotT+=dt)>.5){dotT=0;sub();dot.hidden=!UPS.some(([k,,mx])=>S.up[k]<mx&&S.money>=upCost(k))}
  if((saveT+=dt)>3){saveT=0;save((pushT+=3)>=9&&!(pushT=0))}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 addEventListener('pagehide',()=>save(1));
