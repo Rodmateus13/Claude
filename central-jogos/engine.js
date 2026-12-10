@@ -131,8 +131,9 @@ function step(dt){
     h.o=st.reduce((a,b)=>{const sa=a.n-4*claims(a)-Math.abs(a.x-h.x)/100,sb=b.n-4*claims(b)-Math.abs(b.x-h.x)/100;return sb>sa?b:a})}
    if(mv(h,h.o.x+off,142,hspd(),dt)){
     if(h.o.n>0&&h.t>.25){const f=topOf(h.o.x,G.stY,h.o.n);h.o.n--;h.c++;h.t=0;flyIt(f.x,f.y,h,hTop(h))}
-    if(h.c>=hcap()||(h.o.n===0&&h.c>0)){h.m='put';h.o=null}
-    else if(!h.c&&h.o.n===0&&h.t>1.2){h.o=null;h.t=0}}
+    // helpers only deliver full loads; an empty station sends them to another one
+    if(h.c>=hcap()){h.m='put';h.o=null}
+    else if(h.o.n===0&&h.t>.6){h.o=null;h.t=0}}
   }else{
    if(!h.d){const lane=F.lane&&i%2===1;
     h.d=lane&&F.lane.n<40||(!lane&&dock.n>=40&&F.lane)?{x:300,y:460+off,s:F.lane}:{x:70+off,y:322,s:dock}}
