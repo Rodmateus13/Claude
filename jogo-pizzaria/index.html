@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Forno Infinito</title>
+<meta name="claude:search" content="Jogo idle de pizzaria em que você anda pelo salão, tira pizzas dos fornos, abastece o balcão e recolhe o dinheiro dos clientes. Gaste nos quadrados de desbloqueio para abrir fornos, contratar ajudantes, caixa e drive-thru, e depois abra filiais cada vez mais lucrativas. Estilo simulador de restaurante casual com vista de cima, controle por arrastar ou teclado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: brincalhão, quente, cheiro de forno
+   IDEA: a tampa de uma caixa de pizza vista de cima — o salão é o jogo
+   PICTURE: o próprio salão em canvas, com fornos acesos, fila de clientes e moedas
+   COLOUR and TYPE: verde manjericão dominante, vermelho tomate de destaque, amarelo queijo; Baloo 2
+   LAYOUT: barra fina no topo, salão ocupando o resto, painel de melhorias subindo de baixo */
+:root{color-scheme:light dark;--bg:light-dark(#1f6b45,#0f3a25);--ink:#fff;--tom:#e0432f;--chz:#ffcf4a;--card:light-dark(#fffaf0,#1d2a22);--cink:light-dark(#2a1d12,#f4efe4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Baloo 2",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+.top{display:flex;align-items:center;gap:10px;padding:10px max(3vw,12px)}
+.top h1{font-size:18px;line-height:1.05;margin:0;font-weight:800}
+.top small{display:block;font-size:13px;opacity:.85;font-weight:500}
+.cash{margin-left:auto;background:#0006;border-radius:99px;padding:4px 14px 4px 6px;font-weight:800;font-size:20px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.cash i{width:24px;height:24px;border-radius:50%;background:var(--chz);box-shadow:inset 0 -3px #c99a1a;display:inline-block}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;font-weight:800;background:var(--tom);color:#fff;box-shadow:0 4px #9c2515}
+button:active{transform:translateY(3px);box-shadow:0 1px #9c2515}
+button:focus-visible{outline:3px solid var(--chz);outline-offset:2px}
+button:disabled{background:#8a8a8a;box-shadow:0 4px #555;cursor:default}
+.stage{flex:1;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--chz);color:#3a2600;font-weight:800;padding:8px 18px;border-radius:99px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.hint{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:14px;opacity:.9;pointer-events:none;text-shadow:0 1px 2px #0008}
+.sheet{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.on{display:flex}
+.panel{background:var(--card);color:var(--cink);width:min(520px,100%);border-radius:22px 22px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.panel h2{margin:0 0 4px;font-size:26px;line-height:1.05}
+.panel p{margin:0 0 12px;font-size:15px;opacity:.8}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #8884}
+.row b{display:block;font-size:17px}.row span{font-size:14px;opacity:.75}
+.close{width:100%;margin-top:12px;background:#555;box-shadow:0 4px #222}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1 id="nm">Forno Infinito</h1><small id="sub">Filial 1</small></div>
+  <div class="cash"><i></i><span id="mo">0</span></div>
+  <button id="upb">Melhorias</button>
+</div>
+<div class="stage">
+  <canvas id="c" aria-label="Salão da pizzaria. Arraste ou use as setas para andar."></canvas>
+  <div class="toast" id="to"></div>
+  <div class="hint" id="hi">Arraste para andar · pegue pizzas no forno e leve ao balcão</div>
+</div>
+<div class="sheet" id="sh"><div class="panel" role="dialog" aria-labelledby="ph">
+  <h2 id="ph">Melhorias</h2><p id="pp"></p><div id="ul"></div>
+  <button class="close" id="cl">Voltar ao salão</button>
+</div></div>
+<script>
+{
+const W=360,H=640,KEY='forno-infinito-v1';
+const NAMES=['Cantina do Bairro','Esquina Central','Quiosque da Praia','Praça do Shopping','Terminal do Aeroporto','Torre Gourmet','Navio de Cruzeiro','Estação Orbital','Base Lunar','Colônia de Marte'];
+const FLOORS=[['#f3dfb8','#ead1a2'],['#dfe7ef','#cfd9e4'],['#f6e7c4','#eedcae'],['#e9e0f2','#ddd1ea'],['#e3ecdf','#d3e1cd'],['#f1d9d3','#e8c7bf'],['#d9ecef','#c6e0e5'],['#d8dbe6','#c6cbda'],['#e4e4e4','#d2d2d2'],['#f0d6c2','#e6c2a8']];
+const UPS=[
+ {k:'spd',n:'Tênis de corrida',d:l=>`Velocidade +${l*8}%`,max:20},
+ {k:'cap',n:'Braços fortes',d:l=>`Carrega ${4+l} pizzas`,max:26},
+ {k:'oven',n:'Forno a lenha',d:l=>`Assa em ${ovenT().toFixed(1)}s`,max:20},
+ {k:'price',n:'Receita secreta',d:l=>`Preço +${l*20}%`,max:999},
+ {k:'pat',n:'Paciência dos clientes',d:l=>`Pedidos maiores: até ${3+l}`,max:12}];
+let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0}};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S={...S,...s,up:{...S.up,...s.up}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+function fmt(n){if(n<1000)return String(Math.floor(n));const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return (n<100?n.toFixed(1).replace(/\.0$/,''):Math.floor(n))+u[i]}
+console.assert(fmt(5)==='5'&&fmt(1500)==='1.5K'&&fmt(2e6)==='2M'&&fmt(123456)==='123K','fmt');
+
+const mult=()=>3**S.idx;
+const price=()=>5*mult()*(1+.2*S.up.price)*(deco?1.5:1);
+const ovenT=()=>3*.9**S.up.oven;
+const pcap=()=>4+S.up.cap, hcap=()=>3+Math.floor(S.up.cap/2);
+const pspd=()=>110*(1+.08*S.up.spd);
+const upCost=u=>Math.ceil(40*1.65**S.up[u.k]*(1+S.idx*.5));
+
+// unlock pads, in order; cost × multiplier of this branch
+const OX=[55,135,215,295];
+const UNL=[
+ {n:'Forno 2',x:135,y:140,c:30,f:()=>ovens.push(oven(135))},
+ {n:'Ajudante',x:30,y:240,c:70,f:()=>helpers.push(helper())},
+ {n:'Caixa',x:250,y:290,c:120,f:()=>cashier=1},
+ {n:'Mesas',x:70,y:470,c:200,f:()=>tables=1},
+ {n:'Forno 3',x:215,y:140,c:320,f:()=>ovens.push(oven(215))},
+ {n:'Drive-thru',x:290,y:400,c:500,f:()=>drive={n:0}},
+ {n:'Ajudante 2',x:30,y:240,c:800,f:()=>helpers.push(helper())},
+ {n:'Forno 4',x:295,y:140,c:1100,f:()=>ovens.push(oven(295))},
+ {n:'Decoração',x:90,y:600,c:1600,f:()=>deco=1},
+ {n:'Ajudante 3',x:30,y:240,c:2200,f:()=>helpers.push(helper())},
+ {n:'Nova filial!',x:270,y:600,c:3500,f:()=>{S.idx++;S.un=0;build();toast('Bem-vindo a '+name()+'!')}}];
+const padCost=()=>UNL[S.un].c*mult();
+const name=()=>NAMES[S.idx]||('Filial Galáctica '+(S.idx-NAMES.length+2));
+
+let P,ovens,cnt,drive,custs,cars,helpers,piles,cashier,deco,tables,fl,spawnT,carT;
+const oven=x=>({x,n:0,t:0});
+const helper=()=>({x:30,y:240,c:0,t:0,m:'get',o:null,d:null,col:['#3b82c4','#8a4fd1','#e07b1f'][helpers.length%3]});
+function build(){
+ P={x:140,y:260,c:0,t:0,face:1};ovens=[oven(55)];cnt={n:0};drive=null;custs=[];cars=[];helpers=[];
+ piles=[{x:262,y:355,v:0},{x:300,y:520,v:0}];cashier=deco=tables=0;fl=[];spawnT=1;carT=3;
+ for(let i=0;i<S.un;i++)UNL[i].f();
+ document.getElementById('nm').textContent=name();
+ document.getElementById('sub').textContent=`Filial ${S.idx+1} · preços ×${fmt(mult())}`;
+}
+
+// input: drag anywhere = joystick, or keys
+const keys={};let joy=null;
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+cv.addEventListener('pointerdown',e=>{joy={sx:e.clientX,sy:e.clientY,dx:0,dy:0};cv.setPointerCapture(e.pointerId);document.getElementById('hi').style.display='none'});
+cv.addEventListener('pointermove',e=>{if(joy){joy.dx=e.clientX-joy.sx;joy.dy=e.clientY-joy.sy}});
+const up=()=>joy=null;cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+
+let sc=1,ox=0,oy=0,dpr=1;
+function resize(){const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;sc=Math.min(r.width/W,r.height/H);ox=(r.width-W*sc)/2;oy=(r.height-H*sc)/2}
+const ro=new ResizeObserver(resize);ro.observe(cv);
+
+const near=(a,x,y,r)=>Math.hypot(a.x-x,a.y-y)<r;
+function mv(o,tx,ty,sp,dt){const dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy);if(d<3)return true;const s=Math.min(d,sp*dt);o.x+=dx/d*s;o.y+=dy/d*s;if(Math.abs(dx)>1)o.face=Math.sign(dx);return false}
+const blocked=(x,y)=>x<14||x>(drive?318:346)||y<130||y>628||(x>32&&x<238&&y>332&&y<378)||(tables&&x>28&&x<122&&y>500&&y<566);
+const staffed=()=>cashier||near(P,180,318,30);
+const fly=(x,y,s,c)=>fl.push({x,y,s,c,t:1});
+let tt=0;function toast(s){const t=document.getElementById('to');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+
+function step(dt){
+ // player
+ let vx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),vy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+ if(joy){const l=Math.hypot(joy.dx,joy.dy);if(l>6){vx=joy.dx/Math.max(l,40);vy=joy.dy/Math.max(l,40)}}
+ const l=Math.hypot(vx,vy);if(l>1){vx/=l;vy/=l}
+ const sp=pspd()*dt,nx=P.x+vx*sp,ny=P.y+vy*sp;
+ if(!blocked(nx,P.y))P.x=nx;if(!blocked(P.x,ny))P.y=ny;if(vx)P.face=Math.sign(vx);
+ P.t+=dt;
+ for(const o of ovens)if(near(P,o.x,140,30)&&o.n>0&&P.c<pcap()&&P.t>.12){o.n--;P.c++;P.t=0}
+ if(P.c>0&&P.t>.1){
+  if(near(P,70,322,32)&&cnt.n<40){P.c--;cnt.n++;P.t=0}
+  else if(drive&&near(P,300,460,32)&&drive.n<40){P.c--;drive.n++;P.t=0}}
+ for(const p of piles)if(p.v>0&&near(P,p.x,p.y,36)){S.money+=p.v;fly(p.x,p.y-20,'+'+fmt(p.v),'#ffe066');p.v=0}
+ const pd=UNL[S.un];
+ if(pd&&near(P,pd.x,pd.y,26)&&S.money>0){
+  const c=padCost(),pay=Math.min(S.money,c-S.paid,Math.max(c*dt/1.4,1));S.money-=pay;S.paid+=pay;
+  if(S.paid>=c){S.paid=0;S.un++;toast(pd.n+' desbloqueado!');pd.f();save()}}
+ // ovens
+ for(const o of ovens)if(o.n<8&&(o.t+=dt)>ovenT()){o.t=0;o.n++}
+ // helpers
+ for(const h of helpers){
+  h.t+=dt;
+  if(h.m==='get'){
+   h.o=h.o||ovens.reduce((a,b)=>b.n>a.n?b:a);
+   if(mv(h,h.o.x,142,80,dt)&&h.t>.25){if(h.o.n>0){h.o.n--;h.c++;h.t=0}if(h.c>=hcap()||(h.o.n===0&&h.c>0)){h.m='put';h.o=null}}
+  }else{
+   h.d=h.d||(drive&&drive.n<cnt.n?{x:300,y:460,s:drive}:{x:70,y:322,s:cnt});
+   if(mv(h,h.d.x,h.d.y,80,dt)&&h.t>.15){if(h.c>0&&h.d.s.n<40){h.c--;h.d.s.n++;h.t=0}if(!h.c){h.m='get';h.d=null}}}}
+ // customers
+ if((spawnT-=dt)<0){spawnT=(tables?2:3.4)*(.7+Math.random()*.6);if(custs.filter(c=>!c.out).length<(tables?7:5))
+  custs.push({x:180,y:690,want:1+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,col:`hsl(${Math.random()*360|0} 60% 55%)`,face:1})}
+ let qi=0;
+ for(const c of custs){
+  if(c.out){if(mv(c,180,700,90,dt))c.gone=1;continue}
+  const at=mv(c,180,398+qi*34,90,dt);
+  if(qi===0&&at&&staffed()&&cnt.n>0&&(c.t+=dt)>.3){c.t=0;cnt.n--;c.got++;
+   if(c.got>=c.want){const v=price()*c.want*(tables?1.2:1);piles[0].v+=v;c.out=1;fly(c.x,c.y-50,'❤','#ff8aa0')}}
+  qi++}
+ custs=custs.filter(c=>!c.gone);
+ // drive-thru cars
+ if(drive){
+  if((carT-=dt)<0){carT=5+Math.random()*3;if(cars.filter(c=>!c.out).length<4)cars.push({y:700,want:3+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,col:`hsl(${Math.random()*360|0} 65% 50%)`})}
+  let ci=0;
+  for(const c of cars){
+   if(c.out){c.y-=150*dt;if(c.y<-60)c.gone=1;continue}
+   const ty=460+ci*58,d=ty-c.y;c.y+=Math.sign(d)*Math.min(Math.abs(d),130*dt);
+   if(ci===0&&Math.abs(d)<2&&drive.n>0&&(c.t+=dt)>.35){c.t=0;drive.n--;c.got++;if(c.got>=c.want){piles[1].v+=price()*c.want*2;c.out=1}}
+   ci++}
+  cars=cars.filter(c=>!c.gone)}
+ for(const f of fl){f.t-=dt;f.y-=30*dt}fl=fl.filter(f=>f.t>0);
+}
+
+// ---------- drawing ----------
+const rr=(x,y,w,h,r)=>{cx.beginPath();cx.roundRect(x,y,w,h,r)};
+const ell=(x,y,a,b)=>{cx.beginPath();cx.ellipse(x,y,a,b,0,0,7)};
+function pizza(x,y,top){cx.fillStyle='#b8702a';ell(x,y+1.5,13,6);cx.fill();cx.fillStyle='#e3a24f';ell(x,y,13,6);cx.fill();
+ if(top){cx.fillStyle='#d23a26';ell(x,y,10,4.5);cx.fill();cx.fillStyle='#ffd25e';ell(x,y-.3,8.5,3.6);cx.fill();cx.fillStyle='#b5261a';for(const[a,b]of[[-4,-1],[3,-1.5],[0,1.5],[5,1]]){ell(x+a,y+b,1.8,1);cx.fill()}cx.fillStyle='#2e8b47';ell(x-1,y-1.8,1.4,.8);cx.fill()}}
+function stack(x,y,n){n=Math.min(n,22);for(let i=0;i<n;i++)pizza(x,y-i*3.2,i===n-1)}
+function guy(x,y,shirt,hat,carry,face){
+ cx.fillStyle='#0002';ell(x,y+2,12,5);cx.fill();
+ const b=Math.sin(perf/90+x)*(carry>=0?1:0);
+ cx.fillStyle='#333';rr(x-7,y-8,5,9,2);cx.fill();rr(x+2,y-8,5,9,2);cx.fill();
+ cx.fillStyle=shirt;rr(x-10,y-25+b,20,19,7);cx.fill();
+ cx.fillStyle='#0002';rr(x-10,y-12+b,20,6,3);cx.fill();
+ cx.fillStyle='#f0c29a';cx.beginPath();cx.arc(x,y-31+b,8,0,7);cx.fill();
+ cx.fillStyle='#2a1d12';cx.beginPath();cx.arc(x+3*face,y-32+b,1.3,0,7);cx.fill();
+ if(hat==='chef'){cx.fillStyle='#fff';rr(x-7,y-42+b,14,6,2);cx.fill();for(const d of[-5,0,5]){cx.beginPath();cx.arc(x+d,y-45+b,5,0,7);cx.fill()}}
+ else if(hat){cx.fillStyle=hat;cx.beginPath();cx.arc(x,y-34+b,8,Math.PI,0);cx.fill();rr(x+(face>0?2:-12),y-35+b,10,3,1.5);cx.fill()}
+ if(carry>0)stack(x,y-52+b,carry);
+}
+function bubble(x,y,n,car){rr(x-20,y-16,40,22,10);cx.fillStyle='#fff';cx.fill();cx.beginPath();cx.moveTo(x-4,y+6);cx.lineTo(x,y+12);cx.lineTo(x+4,y+6);cx.fill();
+ pizza(x-8,y-5,1);cx.fillStyle='#2a1d12';cx.font='800 14px "Baloo 2",sans-serif';cx.textAlign='left';cx.fillText(n,x+5,y);if(car){}}
+function label(s,x,y,sz,col){cx.font=`800 ${sz}px "Baloo 2",sans-serif`;cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='#0008';cx.strokeText(s,x,y);cx.fillStyle=col||'#fff';cx.fillText(s,x,y)}
+
+let perf=0;
+function draw(){
+ cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);
+ cx.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
+ const fc=FLOORS[S.idx%FLOORS.length];
+ for(let y=60;y<H;y+=30)for(let x=0;x<W;x+=30){cx.fillStyle=((x+y)/30)%2?fc[0]:fc[1];cx.fillRect(x,y,30,30)}
+ // back wall
+ cx.fillStyle='#8c3b2a';cx.fillRect(0,0,W,64);cx.fillStyle='#a84a35';for(let x=0;x<W;x+=24)for(let y=0;y<60;y+=12)cx.fillRect(x+((y/12)%2?12:0),y,22,10);
+ cx.fillStyle='#5c2418';cx.fillRect(0,60,W,6);
+ // door
+ cx.fillStyle='#6b4a2b';cx.fillRect(150,630,60,10);
+ // road for drive-thru
+ if(drive){cx.fillStyle='#3d3f45';cx.fillRect(330,0,30,H);cx.fillStyle='#f5d34a';for(let y=0;y<H;y+=40)cx.fillRect(344,y,2,20);cx.fillStyle='#7a7d86';cx.fillRect(322,430,10,60);stack(304,470,drive.n);label('Drive',300,500,12)}
+ // tables
+ if(tables)for(const[x,y]of[[50,520],[100,545]]){cx.fillStyle='#0002';ell(x,y+8,20,7);cx.fill();cx.fillStyle='#c98a4b';ell(x,y,20,12);cx.fill();cx.fillStyle='#fff';ell(x,y-1,14,8);cx.fill();cx.fillStyle='#e0432f';for(let i=-12;i<14;i+=6)cx.fillRect(x+i,y-7,3,14)}
+ if(deco){for(const x of[20,312]){cx.fillStyle='#2e7d4a';cx.beginPath();cx.arc(x,92,12,0,7);cx.fill();cx.fillStyle='#7a4a2a';rr(x-8,100,16,14,3);cx.fill()}cx.fillStyle='#ffd25e';for(let x=10;x<W;x+=22){cx.beginPath();cx.arc(x,70,3,0,7);cx.fill()}}
+ // ovens
+ for(const x of OX){const o=ovens.find(o=>o.x===x);if(!o)continue;
+  cx.fillStyle='#0003';rr(x-30,72,60,56,10);cx.fill();cx.fillStyle='#b9b3a8';rr(x-30,66,60,56,10);cx.fill();cx.fillStyle='#8d867b';rr(x-30,108,60,14,6);cx.fill();
+  cx.fillStyle='#2b1d16';cx.beginPath();cx.arc(x,98,18,Math.PI,0);cx.lineTo(x+18,104);cx.lineTo(x-18,104);cx.fill();
+  const g=.5+.5*Math.sin(perf/200+x);cx.fillStyle=`rgba(255,${120+g*60|0},40,.9)`;cx.beginPath();cx.arc(x,104,13,Math.PI,0);cx.fill();
+  cx.fillStyle='#fff8';rr(x-20,126,40,5,2);cx.fill();cx.fillStyle='#ff9b2f';rr(x-20,126,40*(o.t/ovenT()),5,2);cx.fill();
+  stack(x,150,o.n)}
+ // pad
+ const pd=UNL[S.un];
+ if(pd){const c=padCost(),p=S.paid/c,pul=1+.04*Math.sin(perf/180);
+  cx.save();cx.translate(pd.x,pd.y);cx.scale(pul,pul);cx.fillStyle='#fff6';rr(-26,-20,52,40,8);cx.fill();cx.fillStyle='#3cb371';rr(-26,20-40*p,52,40*p,8);cx.fill();
+  cx.setLineDash([6,4]);cx.lineWidth=2.5;cx.strokeStyle='#fff';rr(-26,-20,52,40,8);cx.stroke();cx.setLineDash([]);cx.restore();
+  label(pd.n,pd.x,pd.y-26,13);label(fmt(c-S.paid),pd.x,pd.y+6,15,'#ffe066')}
+ // counter
+ cx.fillStyle='#0003';rr(36,344,200,38,8);cx.fill();cx.fillStyle='#e0432f';rr(36,336,200,38,8);cx.fill();cx.fillStyle='#fff';rr(36,336,200,14,8);cx.fill();
+ cx.fillStyle='#fff';for(let x=46;x<230;x+=20)cx.fillRect(x,352,10,20);
+ cx.fillStyle="#ececec";rr(55,310,32,14,4);cx.fill();stack(70,340,cnt.n);label("Balcão",70,304,12);if(!cashier)label("Caixa",180,290,12);
+ cx.fillStyle='#444';rr(166,326,28,18,4);cx.fill();cx.fillStyle='#7fe0a4';rr(170,329,20,7,2);cx.fill();
+ if(!cashier){cx.strokeStyle=staffed()?'#3cb371':'#fff9';cx.lineWidth=2;cx.setLineDash([4,4]);cx.beginPath();cx.arc(180,316,22,0,7);cx.stroke();cx.setLineDash([])}
+ // piles
+ for(const p of piles){if(p.v<=0)continue;const n=Math.min(12,2+Math.log10(p.v/price()+1)*5|0);for(let i=0;i<n;i++){cx.fillStyle='#c99a1a';ell(p.x+(i%3-1)*9,p.y-(i/3|0)*4+1.5,7,3.5);cx.fill();cx.fillStyle='#ffd34a';ell(p.x+(i%3-1)*9,p.y-(i/3|0)*4,7,3.5);cx.fill()}}
+ // people, sorted by y
+ const ppl=[...custs.map(c=>({y:c.y,f:()=>{guy(c.x,c.y,c.col,null,c.got,c.face||1);if(!c.out&&c.y<620)bubble(c.x+34,c.y-24,c.want-c.got)}})),
+  ...helpers.map(h=>({y:h.y,f:()=>guy(h.x,h.y,h.col,h.col,h.c,h.face||1)})),
+  {y:P.y,f:()=>guy(P.x,P.y,'#1f8a70','chef',P.c,P.face)}];
+ if(cashier)ppl.push({y:318,f:()=>guy(180,318,'#e07b1f','#e07b1f',0,1)});
+ ppl.sort((a,b)=>a.y-b.y).forEach(p=>p.f());
+ if(P.c>=pcap())label('CHEIO',P.x,P.y-62-P.c*3.2,12,'#ffe066');
+ for(const c of cars){cx.fillStyle='#0003';rr(333,c.y-22,26,48,8);cx.fill();cx.fillStyle=c.col;rr(332,c.y-26,26,48,8);cx.fill();cx.fillStyle='#bfe3ff';rr(335,c.y-20,20,10,3);cx.fill();rr(335,c.y+8,20,8,3);cx.fill();
+  if(!c.out&&c.y<620)bubble(330,c.y-34,c.want-c.got)}
+ for(const f of fl){cx.globalAlpha=Math.min(1,f.t*2);label(f.s,f.x,f.y,16,f.c);cx.globalAlpha=1}
+ if(joy){cx.setTransform(dpr,0,0,dpr,0,0);const r=cv.getBoundingClientRect(),x=joy.sx-r.left,y=joy.sy-r.top;cx.strokeStyle='#fff8';cx.lineWidth=3;cx.beginPath();cx.arc(x,y,40,0,7);cx.stroke();
+  const l=Math.min(40,Math.hypot(joy.dx,joy.dy)),a=Math.atan2(joy.dy,joy.dx);cx.fillStyle='#fffa';cx.beginPath();cx.arc(x+Math.cos(a)*l,y+Math.sin(a)*l,16,0,7);cx.fill()}
+}
+
+// ---------- upgrades sheet ----------
+const sh=document.getElementById('sh'),ul=document.getElementById('ul');
+function renderUps(){
+ document.getElementById('pp').textContent=`${name()} · cada pizza vale ${fmt(price())} · melhorias valem para todas as filiais`;
+ ul.innerHTML=UPS.map((u,i)=>{const l=S.up[u.k],mx=l>=u.max,c=upCost(u);return `<div class="row"><div><b>${u.n} · nível ${l}</b><span>${u.d(l)}</span></div><button data-i="${i}" ${mx||S.money<c?'disabled':''}>${mx?'Máx.':fmt(c)}</button></div>`}).join('')}
+ul.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const u=UPS[b.dataset.i],c=upCost(u);if(S.money>=c&&S.up[u.k]<u.max){S.money-=c;S.up[u.k]++;save();renderUps()}});
+document.getElementById('upb').onclick=()=>{renderUps();sh.classList.add('on');document.getElementById('cl').focus()};
+document.getElementById('cl').onclick=()=>sh.classList.remove('on');
+sh.addEventListener('click',e=>{if(e.target===sh)sh.classList.remove('on')});
+addEventListener('keydown',e=>{if(e.key==='Escape')sh.classList.remove('on')});
+
+build();resize();
+const mo=document.getElementById('mo');let last=performance.now(),saveT=0;
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;perf=t;step(dt);draw();mo.textContent=fmt(S.money);
+ if((saveT+=dt)>3){saveT=0;save()}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+addEventListener('pagehide',save);
+}
+</script>
+</body>
+</html>
