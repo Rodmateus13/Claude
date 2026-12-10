@@ -123,14 +123,20 @@ function step(dt){
    save(1)}}
  for(const o of st){o.pop=Math.max(0,o.pop-dt*5);if(o.n<8&&(o.t+=dt)>prodT()){o.t=0;o.n++;o.pop=1}}
  dock.pop=Math.max(0,dock.pop-dt*5);if(F.lane)F.lane.pop=Math.max(0,F.lane.pop-dt*5);
- for(const h of helpers){
-  h.t+=dt;
+ // each helper claims its own station and, with a side lane, odd helpers keep the lane stocked
+ helpers.forEach((h,i)=>{
+  h.t+=dt;const off=(i%3-1)*12;
   if(h.m==='get'){
-   h.o=h.o||st.reduce((a,b)=>b.n>a.n?b:a);
-   if(mv(h,h.o.x,142,hspd(),dt)&&h.t>.25){if(h.o.n>0){const f=topOf(h.o.x,G.stY,h.o.n);h.o.n--;h.c++;h.t=0;flyIt(f.x,f.y,h,hTop(h))}if(h.c>=hcap()||(h.o.n===0&&h.c>0)){h.m='put';h.o=null}}
+   if(!h.o){const claims=o=>helpers.filter(x=>x!==h&&x.o===o).length;
+    h.o=st.reduce((a,b)=>{const sa=a.n-4*claims(a)-Math.abs(a.x-h.x)/100,sb=b.n-4*claims(b)-Math.abs(b.x-h.x)/100;return sb>sa?b:a})}
+   if(mv(h,h.o.x+off,142,hspd(),dt)){
+    if(h.o.n>0&&h.t>.25){const f=topOf(h.o.x,G.stY,h.o.n);h.o.n--;h.c++;h.t=0;flyIt(f.x,f.y,h,hTop(h))}
+    if(h.c>=hcap()||(h.o.n===0&&h.c>0)){h.m='put';h.o=null}
+    else if(!h.c&&h.o.n===0&&h.t>1.2){h.o=null;h.t=0}}
   }else{
-   h.d=h.d||(F.lane&&F.lane.n<dock.n?{x:300,y:460,s:F.lane}:{x:70,y:322,s:dock});
-   if(mv(h,h.d.x,h.d.y,hspd(),dt)&&h.t>.15){if(h.c>0&&h.d.s.n<40){const f=hTop(h)(),d=h.d;h.c--;d.s.n++;d.s.pop=1;h.t=0;flyIt(f.x,f.y,d.s,d.s===dock?()=>topOf(70,G.dockY,dock.n):()=>topOf(304,470,F.lane.n))}if(!h.c){h.m='get';h.d=null}}}}
+   if(!h.d){const lane=F.lane&&i%2===1;
+    h.d=lane&&F.lane.n<40||(!lane&&dock.n>=40&&F.lane)?{x:300,y:460+off,s:F.lane}:{x:70+off,y:322,s:dock}}
+   if(mv(h,h.d.x,h.d.y,hspd(),dt)&&h.t>.15){if(h.c>0&&h.d.s.n<40){const f=hTop(h)(),d=h.d;h.c--;d.s.n++;d.s.pop=1;h.t=0;flyIt(f.x,f.y,d.s,d.s===dock?()=>topOf(70,G.dockY,dock.n):()=>topOf(304,470,F.lane.n))}if(!h.c){h.m='get';h.d=null}}}});
  // walk-in customers
  if((spawnT-=dt)<0){spawnT=(F.boost?2:3.4)*(.7+Math.random()*.6);if(custs.filter(c=>!c.out).length<(F.boost?G.qMax[1]:G.qMax[0]))
   custs.push({x:180,y:700,want:1+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,face:1,col:`hsl(${Math.random()*360|0} 60% 55%)`,v:Math.random()})}
