@@ -4,7 +4,7 @@ const G=window.GAME,W=360,H=640,OX=[55,135,215,295];
 const SPK='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const MUTE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 document.body.insertAdjacentHTML('afterbegin',`
-<div class="top"><div class="ttl"><h1 id="nm"></h1><small id="sub"></small></div>
+<div class="top">${window.parent!==window?'<button class="back" id="bk" aria-label="Voltar à Central de Jogos"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>':''}<div class="ttl"><h1 id="nm"></h1><small id="sub"></small></div>
  <div class="cash" id="cash"><i class="${G.money}"></i><span id="mo">0</span></div>
  <button id="upb">Melhorias<b id="dot" hidden></b></button></div>
 <div class="bar"><div id="barf"></div><span id="barl"></span></div>
@@ -18,6 +18,7 @@ let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0},rate:0,la
 try{const s=JSON.parse(localStorage.getItem(G.key));if(s)S={...S,...s,up:{...S.up,...s.up}}}catch(e){}
 // remote copy: through the hub's db when opened inside it, else directly; never written before the first read answers
 const inHub=window.parent!==window,remote={ok:false,last:''};
+if(inHub)$('bk').onclick=()=>{save(1);window.parent.postMessage({t:'close'},'*')};
 function push(){const s=JSON.stringify(S);if(!remote.ok||s===remote.last)return;remote.last=s;
  if(inHub)window.parent.postMessage({t:'save',k:G.key,s},'*');else window.Cloud&&Cloud.put(G.key,s)}
 const save=now=>{S.last=Date.now();try{localStorage.setItem(G.key,JSON.stringify(S))}catch(e){}if(now)push()};
@@ -69,8 +70,11 @@ const cv=$('c'),cx=cv.getContext('2d');
 cv.addEventListener('pointerdown',e=>{audio();joy={sx:e.clientX,sy:e.clientY,dx:0,dy:0};cv.setPointerCapture(e.pointerId);$('hi').style.display='none'});
 cv.addEventListener('pointermove',e=>{if(joy){joy.dx=e.clientX-joy.sx;joy.dy=e.clientY-joy.sy}});
 const endJoy=()=>joy=null;cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
-let sc=1,ox=0,oy=0,dpr=1;
-function resize(){const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;sc=Math.min(r.width/W,r.height/H);ox=(r.width-W*sc)/2;oy=(r.height-H*sc)/2}
+let sc=1,ox=0,oy=0,dpr=1,vw=W,vh=H,camX=null,camY=null;
+// fill the screen: portrait covers (camera pans the small overflow), landscape fits whole
+function resize(){const r=cv.getBoundingClientRect();dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;sc=r.width<=r.height?Math.max(r.width/W,r.height/H):Math.min(r.width/W,r.height/H);vw=r.width/sc;vh=r.height/sc}
+const camT=(p,v,w)=>v>=w?(w-v)/2:Math.max(0,Math.min(w-v,p-v/2));
+console.assert(camT(0,270,360)===0&&camT(360,270,360)===90&&camT(5,400,360)===-20,'camT');
 const ro=new ResizeObserver(resize);ro.observe(cv);
 
 // ---------- helpers ----------
@@ -140,6 +144,7 @@ function step(dt){
  for(const f of fl){f.t-=dt;f.y-=30*dt}fl=fl.filter(f=>f.t>0);
  for(const p of parts){p.t-=dt;if(p.vx!==undefined){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=380*dt}}parts=parts.filter(p=>p.t>0);
  shake=Math.max(0,shake-dt);
+ const k=camX===null?1:Math.min(1,dt*8);camX+=(camT(P.x,vw,W)-camX)*k;camY+=(camT(P.y-20,vh,H)-camY)*k;ox=-camX*sc;oy=-camY*sc;
 }
 
 // where the guide arrow points
@@ -180,11 +185,10 @@ function pile(p){const n=Math.min(12,2+Math.log10(p.v/price()+1)*5|0);
 
 let perf=0;const E={rr,ell,label,stack,guy,get cx(){return cx},get perf(){return perf},get S(){return S},get F(){return F},W,H};
 function draw(){
- cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);
+ cx.setTransform(1,0,0,1,0,0);E.fc=G.floors[S.idx%G.floors.length];cx.fillStyle=E.fc[1];cx.fillRect(0,0,cv.width,cv.height);
  const sx=shake?(Math.random()-.5)*8*shake/.35:0,sy=shake?(Math.random()-.5)*8*shake/.35:0;
  cx.setTransform(dpr*sc,0,0,dpr*sc,dpr*(ox+sx*sc),dpr*(oy+sy*sc));
- E.fc=G.floors[S.idx%G.floors.length];
- G.back(E);
+  G.back(E);
  if(F.lane){stack(304,470,F.lane.n,F.lane.pop);label(G.laneName,300,G.laneLabelY,12)}
  for(const x of OX){const o=st.find(o=>o.x===x);if(!o)continue;G.station(E,o);
   cx.fillStyle='#0006';rr(x-20,126,40,6,3);cx.fill();cx.fillStyle=G.barCol;rr(x-20,126,40*Math.min(1,o.t/prodT()),6,3);cx.fill();

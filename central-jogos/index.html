@@ -34,8 +34,6 @@ h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 6px;font-weight:80
 #play{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:9}
 #play.on{display:flex}
 #play iframe{flex:1;border:0;width:100%}
-#back{all:unset;cursor:pointer;background:#ffd23f;color:#1a1a1a;font-weight:800;padding:0 16px;min-height:44px;display:flex;align-items:center}
-#back:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 @media (prefers-reduced-motion:reduce){.cart{transition:none}}
 </style>
 </head>
@@ -71,7 +69,7 @@ h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 6px;font-weight:80
     <div class="soon">Mais jogos em breve</div>
   </div>
 </main>
-<div id="play"><button id="back">← Central de Jogos</button><iframe id="fr" title="Jogo"></iframe></div>
+<div id="play"><iframe id="fr" title="Jogo"></iframe></div>
 <script src="cloud.js"></script>
 <script>
 {
@@ -84,13 +82,12 @@ const play=document.getElementById('play'),fr=document.getElementById('fr');
 function open(g){fr.src=g;play.classList.add('on');setTimeout(()=>fr.focus(),100)}
 function close(){fr.src='about:blank';play.classList.remove('on');setTimeout(prog,300)}
 document.querySelectorAll('.cart').forEach(b=>b.onclick=()=>open(b.dataset.g));
-document.getElementById('back').onclick=close;
 // the hub owns the db connection; games inside the frame load and save through it
 const saved={},loads={};
 const KEYS=['forno-infinito-v1','ouro-negro-v1'];
 for(const k of KEYS)loads[k]=Cloud.load(k).then(r=>{if(r.ok&&r.s)saved[k]=r.s;return r});
 Promise.all(Object.values(loads)).then(prog);
-addEventListener('message',async e=>{const m=e.data;if(e.source!==fr.contentWindow||!m||!KEYS.includes(m.k))return;
+addEventListener('message',async e=>{const m=e.data;if(e.source!==fr.contentWindow||!m)return;if(m.t==='close')return close();if(!KEYS.includes(m.k))return;
  if(m.t==='load'){const r=await loads[m.k];fr.contentWindow&&fr.contentWindow.postMessage({t:'state',k:m.k,ok:r.ok,s:saved[m.k]||null},'*')}
  if(m.t==='save'&&typeof m.s==='string'){saved[m.k]=m.s;(await loads[m.k]).ok&&Cloud.put(m.k,m.s)}});
 prog();
