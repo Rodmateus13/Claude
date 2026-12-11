@@ -271,11 +271,19 @@ function pile(p){const n=Math.min(12,2+Math.log10(p.v/price()+1)*5|0);
   else{cx.fillStyle='#2e7d32';rr(bx-8,by-3,16,8,2);cx.fill();cx.fillStyle='#5cbf60';rr(bx-8,by-5,16,8,2);cx.fill();cx.fillStyle='#d6b25a';cx.fillRect(bx-1,by-5,2,8)}}}
 
 let perf=0;const E={rr,ell,label,stack,guy,floor,get cx(){return cx},get perf(){return perf},get S(){return S},get F(){return F},W,H,HALL};
+// shared decoration, so the +50% price upgrade is visible in every game
+function decor(t){const R=F.lane?326:W,C=['#e0432f','#ffcf2e','#3fa7e0','#5cc46a','#c46ad8'];
+ for(const y of[72,150]){cx.strokeStyle='#0006';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(0,y);cx.quadraticCurveTo(R/2,y+14,R,y);cx.stroke();
+  for(let i=0,x=8;x<R-6;x+=18,i++){const yy=y+14*(1-((2*x/R-1)**2))*.5+1,w=Math.sin(t/400+i)*2;cx.fillStyle=C[i%5];cx.beginPath();cx.moveTo(x-6,yy);cx.lineTo(x+6,yy);cx.lineTo(x+w,yy+13);cx.fill()}}
+ for(let x=12;x<R;x+=26){const on=Math.sin(t/300+x)>0;cx.fillStyle=on?'#fff6b0':'#a8986088';cx.beginPath();cx.arc(x,66,on?3.5:2.5,0,7);cx.fill()}
+ for(const[x,y]of[[12,210],[12,330],[12,450],[12,570],[R-12,210],[R-12,330],[R-12,450],[R-12,570]]){
+  cx.fillStyle='#0003';cx.beginPath();cx.ellipse(x,y+14,10,4,0,0,7);cx.fill();cx.fillStyle='#b5653a';cx.beginPath();cx.moveTo(x-9,y);cx.lineTo(x+9,y);cx.lineTo(x+6,y+14);cx.lineTo(x-6,y+14);cx.fill();
+  cx.fillStyle='#2e8b4a';for(const[a,b]of[[-6,-6],[6,-6],[0,-11]]){cx.beginPath();cx.arc(x+a+Math.sin(t/700+y)*1,y+b,7,0,7);cx.fill()}cx.fillStyle='#ff7aa8';cx.beginPath();cx.arc(x+3,y-12,3,0,7);cx.fill()}}
 function draw(){
  cx.setTransform(1,0,0,1,0,0);E.fc=G.floors[S.idx%G.floors.length];cx.fillStyle=E.fc[1];cx.fillRect(0,0,cv.width,cv.height);
  const sx=shake?(Math.random()-.5)*8*shake/.35:0,sy=shake?(Math.random()-.5)*8*shake/.35:0;
  cx.setTransform(dpr*sc,0,0,dpr*sc,dpr*(ox+sx*sc),dpr*(oy+sy*sc));
-  G.back(E);
+  G.back(E);if(F.deco)decor(performance.now());
  if(!F.hall){cx.fillStyle='rgba(60,50,40,.55)';cx.fillRect(0,HALL,F.lane?330:W,H-HALL);
   for(let x=-40;x<W;x+=40){cx.fillStyle='#ffcf2e';cx.beginPath();cx.moveTo(x,HALL);cx.lineTo(x+20,HALL);cx.lineTo(x+32,HALL+12);cx.lineTo(x+12,HALL+12);cx.fill()}
   label('Em obras',W/2-15,HALL+120,22,'#ffcf2e');label(HX.hall+' em breve',W/2-15,HALL+146,13)}
