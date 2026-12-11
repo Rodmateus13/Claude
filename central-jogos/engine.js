@@ -48,7 +48,7 @@ const sndB=$('snd');const paintSnd=()=>sndB.innerHTML=S.mute?MUTE:SPK;paintSnd()
 sndB.onclick=()=>{S.mute^=1;paintSnd();audio();save(1)};
 
 // ---------- economy ----------
-const mult=()=>3**S.idx;
+const MB=G.mb||3,mult=()=>MB**S.idx;
 const boosted=()=>S.boost>Date.now();
 const gmul=()=>(1+.1*(S.stars||0))*(boosted()?2:1);
 const price=()=>G.price*mult()*(1+.2*S.up.price)*(F.deco?1.5:1)*gmul();
@@ -69,13 +69,13 @@ const UNL=[...G.unl.slice(0,-1),
 const padCost=()=>UNL[S.un].c*mult();
 const name=(i=S.idx)=>G.names[i]||(G.extraName+' '+(i-G.names.length+2));
 // finished branches keep earning on their own; investing in one adds its base rate again
-const brRate=i=>G.price*3**i*1.5*(1+(S.br[i]||0))*(1+.2*S.up.price)*gmul();
-const brCost=i=>Math.ceil(G.price*3**i*100*1.8**(S.br[i]||0));
+const brRate=i=>G.price*MB**i*1.5*(1+(S.br[i]||0))*(1+.2*S.up.price)*gmul();
+const brCost=i=>Math.ceil(G.price*MB**i*100*1.8**(S.br[i]||0));
 const OLD=G.olds||(G.unit==='Filial'?['Minhas filiais','sozinhas','suas filiais']:['Meus campos','sozinhos','seus campos antigos']);
 const passive=()=>{let r=0;for(let i=0;i<S.idx;i++)r+=brRate(i);return r};
 
 // ---------- world ----------
-let rush=0,rushT=100,ord,P,st,dock,F,tables,diners,cleaner,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
+let thief=null,thiefT=45,rush=0,rushT=100,ord,P,st,dock,F,tables,diners,cleaner,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
 const mkSt=x=>({x,n:0,t:0,pop:0,b:0});
 const mkHelper=()=>({x:30,y:240,c:0,t:0,b:0,m:'get',o:null,d:null,face:1,col:['#3b82c4','#8a4fd1','#2e9e5b'][helpers.length%3]});
 function apply(u){({st:()=>st.push(mkSt(u.x)),helper:()=>helpers.push(mkHelper()),staff:()=>F.staff=1,boost:()=>F.boost=1,lane:()=>F.lane={n:0,pop:0,fly:0},deco:()=>F.deco=1,reg2:()=>F.reg2=1,orders:()=>{ord=newOrder()},hall:()=>F.hall=1,
@@ -197,7 +197,7 @@ function step(dt){
  for(const f of fl){f.t-=dt;f.y-=30*dt}fl=fl.filter(f=>f.t>0);
  for(const p of parts){p.t-=dt;if(p.it&&p.t<=0&&!p.done){p.done=1;p.obj.fly--}if(p.vx!==undefined){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=380*dt}}parts=parts.filter(p=>p.t>0);
  shake=Math.max(0,shake-dt);
- stepHall(dt);stepOrder(dt);
+ stepHall(dt);stepOrder(dt);stepThief(dt);
  for(const o of[...st,...helpers])o.b=Math.min(1,o.b+dt*2.5);
  for(const c of custs)if(c.j)c.j=Math.min(1,c.j+dt*2.2);
  if(P.walk&&(P.dt=(P.dt||0)+dt)>.11){P.dt=0;parts.push({dust:1,x:P.x-P.face*6,y:P.y,t:.45})}
@@ -226,11 +226,19 @@ const BIZ=G.biz||['Mercado Bom Preço','Escola Estrela','Hotel Central','Escrit�
 function newOrder(){const need=8+Math.floor(Math.random()*8)+S.up.pat*2;return{biz:BIZ[Math.random()*BIZ.length|0],cap:need,n:0,pop:0,fly:0,st:'load',t:0,vy:0}}
 const ordTop=()=>({x:300,y:210});
 const sinkTop=s=>s===dock?topOf(70,G.dockY,dock.n):s===F.lane?topOf(304,470,F.lane.n):ordTop();
+// optional thief event (G.thief): grabs goods from the counter and runs for the exit; touch him to get a reward
+function stepThief(dt){if(!G.thief||S.un<4)return;
+ if(!thief){if((thiefT-=dt)<0)thief={x:180,y:H+60,st:'in',n:0,face:1};return}
+ const t=thief;
+ if(near(P,t.x,t.y-10,30)){const v=price()*Math.max(t.n,4)*6;earn(v);fly(t.x,t.y-50,'Pego! +'+fmt(v),'#9cf59f');burst(t.x,t.y-30,30,G.confetti);coinsTo(t.x,t.y);bump();SFX.unlock();shake=.25;toast(G.thief+' pego!');thief=null;thiefT=50+Math.random()*40;return}
+ if(t.st==='in'){if(mv(t,130,394,120,dt)){t.n=Math.min(dock.n,6);dock.n-=t.n;t.st='run';t.face=1;toast(G.thief+'! Corra e pegue ele!');SFX.drop()}}
+ else if(mv(t,t.n%2?40:320,H+60,92,dt)){toast(G.thief+' fugiu…');thief=null;thiefT=50+Math.random()*40}}
 function stepOrder(dt){if(!ord)return;ord.pop=Math.max(0,ord.pop-dt*5);
  if(ord.st==='load'&&ord.n>=ord.cap&&!ord.fly){ord.st='out';ord.t=8;ord.pay=price()*ord.cap*2.5;SFX.sell();toast('Van saiu para '+ord.biz)}
  else if(ord.st==='out'){ord.vy=Math.min(ord.vy+dt*220,400);if((ord.t-=dt)<0){piles[2].v+=ord.pay;prog('order',1);secInc+=ord.pay;fly(300,200,'Entrega feita!','#9cf59f');SFX.cash();const o=newOrder();o.vy=300;ord=o}}
  else if(ord.vy>0)ord.vy=Math.max(0,ord.vy-dt*260)}
 function goal(){
+ if(thief&&thief.st==='run')return{x:thief.x,y:thief.y};
  const pd=UNL[S.un];
  if(pd&&S.money>=padCost()-S.paid)return pd;
  if(P.c>0)return ord&&ord.st==='load'&&dock.n>=6?{x:262,y:236}:F.lane&&F.lane.n<dock.n?{x:300,y:460}:{x:70,y:322};
@@ -329,6 +337,8 @@ function draw(){
   ...custs.map(c=>({y:c.y,f:()=>{const jy=c.j?Math.sin(c.j*Math.PI)*12:0;cx.save();cx.translate(0,-jy);G.customer(E,{...c,got:c.got-(c.fly||0)});if(c.vip){const y=c.y-62+Math.sin(perf/250)*2;cx.fillStyle='#ffd34a';cx.strokeStyle='#a87a10';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(c.x-9,y+8);cx.lineTo(c.x-10,y);cx.lineTo(c.x-4,y+4);cx.lineTo(c.x,y-3);cx.lineTo(c.x+4,y+4);cx.lineTo(c.x+10,y);cx.lineTo(c.x+9,y+8);cx.closePath();cx.fill();cx.stroke()}cx.restore();if(!c.out&&c.y<620)bubble(c.x+(c.l?-G.bub[0]:G.bub[0]),c.y+G.bub[1],c.want-c.got)}})),
   ...helpers.map(h=>({y:h.y,f:()=>{const e=Math.max(.01,back(h.b,1));cx.save();cx.translate(h.x,h.y);cx.scale(e,e);cx.translate(-h.x,-h.y);guy(h.x,h.y,h.col,{t:G.helperHat,c:h.col},h.c-(h.fly||0),h.face,1);cx.restore()}})),
   {y:P.y,f:()=>guy(P.x,P.y,G.player.shirt,G.player.hat,P.c-P.fly,P.face,P.walk)}];
+ if(thief){const t=thief;ppl.push({y:t.y,f:()=>{guy(t.x,t.y,'#2b2b33',{t:'cap',c:'#111'},0,t.face||1,1);cx.fillStyle='#111';rr(t.x-9,t.y-35,18,5,2);cx.fill();
+  if(t.st==='run'){cx.fillStyle='#e9e2d0';cx.strokeStyle='#0008';cx.lineWidth=1.5;ell(t.x+12,t.y-18,8,9);cx.fill();cx.stroke();label('$',t.x+12,t.y-14,10,'#2e7d32');label('!',t.x,t.y-58+Math.sin(perf/90)*2,20,'#ff5a4a')}}})}
  if(F.staff)ppl.push({y:318,f:()=>guy(180,318,G.staff.shirt,G.staff.hat,0,1,0)});
  if(F.reg2)ppl.push({y:318,f:()=>guy(115,318,G.staff.shirt,G.staff.hat,0,1,0)});
  for(const p of parts)if(p.dust){const k=1-p.t/.45;cx.fillStyle=`rgba(255,255,255,${(.45*(1-k)).toFixed(2)})`;cx.beginPath();cx.arc(p.x,p.y-k*6,3+k*5,0,7);cx.fill()}

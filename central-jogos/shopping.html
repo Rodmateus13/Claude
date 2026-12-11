@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mega Shopping</title>
+<meta name="claude:search" content="Jogo idle de shopping em que você anda pelos corredores, pega sacolas nas lojas e abastece o caixa para os clientes. Abra lojas, contrate repositores e caixas, monte a praça de alimentação, o estacionamento e a escada rolante, pegue ladrões em fuga e compre shoppings cada vez maiores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="engine.css">
+<style>
+/* VOICE: vibrante, urbano, de vitrine
+   IDEA: um shopping visto do alto em dia de liquidação
+   PICTURE: vitrines coloridas, piso brilhante, sacolas, estacionamento ao lado
+   COLOUR and TYPE: roxo dominante, rosa de destaque, dourado nas moedas; Nunito
+   LAYOUT: barra fina no topo com progresso, shopping ocupando o resto, painéis subindo de baixo */
+:root{color-scheme:light dark;--bg:light-dark(#5b3fc4,#24184f);--acc:#ff3d7f;--acc-s:#a3124a;--acc-ink:#fff;--card:light-dark(#fff8fc,#221b33);--cink:light-dark(#2a1f3d,#f1ecfa);--font:Nunito,system-ui,sans-serif}
+body{padding-top:env(safe-area-inset-top)}
+</style>
+</head>
+<body>
+<script>
+const SHOPS=[['MODA','#ff5c9a','#ffd0e2'],['TÊNIS','#2f8cff','#cfe4ff'],['TECH','#3a3f55','#9be7ff'],['BRINQUEDOS','#ffb020','#fff0c2']];
+window.GAME={
+ key:'mega-shopping-v1',font:'Nunito,sans-serif',money:'bill',unit:'Shopping',items:'sacolas',item1:'sacola',mb:4,
+ olds:['Meus shoppings','sozinhos','seus shoppings antigos'],thief:'Ladrão',
+ biz:['Cinema Estrela','Hotel Plaza','Escritório Central','Academia Fit','Escola Futuro','Hospital Vida'],vanCol:'#ff3d7f',
+ hall:{reg2:'Caixa 2',hall:'Praça de alimentação',tables:'Mesas',cleaner:'Faxineiro',tableCol:'#f2f2f2'},
+ aria:'Corredor do shopping. Arraste ou use as setas para andar.',hint:'Arraste para andar · siga a seta branca',
+ names:['Galeria do Bairro','Shopping Centro','Mall da Praia','Plaza Avenida','Shopping Aeroporto','Mega Mall','Outlet Premium','Shopping Diamante','Mall Internacional','Shopping Lunar'],
+ extraName:'Shopping Galáctico',
+ floors:[['#eef0f6','#e2e5ee'],['#f6eef2','#ece1e7'],['#eaf3f2','#dceae8'],['#f4f1e8','#e9e4d6'],['#ecebf7','#dfddf0'],['#f2ecf8','#e6dcf1'],['#e8eef6','#d9e2ee'],['#f5f0f0','#ebe2e2'],['#eef4ea','#e0eadb'],['#e6e4f2','#d6d3e9']],
+ ups:{spd:'Tênis de marca',cap:'Carrinho de compras',oven:'Estoque rápido',price:'Grifes famosas',pat:'Liquidação',obatch:'Fornecedores',ocap:'Depósito maior',hspd:'Repositores treinados',hcap:'Carrinhos da equipe'},
+ price:12,prodT:2.6,upBase:90,qMax:[6,8],qY:398,qGap:34,cSpeed:95,bub:[34,-24],happy:'★',
+ stackStep:4,stackMax:20,stY:150,dockY:340,barCol:'#ffd447',
+ dockName:'Balcão',regName:'Caixa',laneName:'Estacionamento',laneLabelY:494,
+ lane:{max:4,gap:58,want:5,bx:310,by:-36},
+ player:{shirt:'#ff3d7f',hat:{t:'cap',c:'#5b3fc4'}},staff:{shirt:'#5b3fc4',hat:{t:'hair',c:'#2a1a10'}},helperHat:'cap',
+ confetti:['#ff3d7f','#ffd447','#5b3fc4','#fff','#2f8cff'],
+ unl:[{n:'Loja 2',k:'st',x:135,y:140,c:70},{n:'Repositor',k:'helper',x:30,y:240,c:170},{n:'Caixa',k:'staff',x:250,y:290,c:290},
+  {n:'Escada rolante',k:'boost',x:70,y:470,c:480},{n:'Loja 3',k:'st',x:215,y:140,c:770},{n:'Estacionamento',k:'lane',x:290,y:400,c:1200},
+  {n:'Repositor 2',k:'helper',x:30,y:240,c:1900},{n:'Loja 4',k:'st',x:295,y:140,c:2600},{n:'Fonte luminosa',k:'deco',x:90,y:600,c:3800},
+  {n:'Repositor 3',k:'helper',x:30,y:240,c:5200},{n:'Novo shopping!',k:'next',x:270,y:600,c:8400}],
+ // shopping bag
+ item({cx,rr},x,y,top){const c=['#ff5c9a','#2f8cff','#ffb020','#5b3fc4'][Math.abs(Math.round(y))%4];
+  cx.fillStyle='#0003';rr(x-9,y-3,18,8,2);cx.fill();cx.fillStyle=c;rr(x-9,y-5,18,8,2);cx.fill();cx.fillStyle='#fff6';cx.fillRect(x-9,y-5,18,2);
+  if(top){cx.strokeStyle='#333';cx.lineWidth=1.4;cx.beginPath();cx.arc(x,y-5,4,Math.PI,0);cx.stroke()}},
+ back({floor,cx,rr,ell,F,W,H,perf,label}){
+  floor()
+  // glossy shine stripes on the floor
+  cx.fillStyle='#ffffff40';for(let y=180;y<H;y+=160){cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y-60);cx.lineTo(W,y-44);cx.lineTo(0,y+16);cx.fill()}
+  // mall wall with skylight
+  const g=cx.createLinearGradient(0,0,0,64);g.addColorStop(0,'#3d2a8c');g.addColorStop(1,'#5b3fc4');cx.fillStyle=g;cx.fillRect(0,0,W,64);
+  cx.fillStyle='#9fd8ff55';for(let x=8;x<W;x+=44)rr(x,6,36,14,3),cx.fill();
+  cx.fillStyle='#2a1d66';cx.fillRect(0,60,W,6);
+  cx.fillStyle='#fff';rr(110,26,140,28,8);cx.fill();label('MEGA SHOPPING',180,46,15,'#ff3d7f');
+  // main aisle carpet to the entrance
+  cx.fillStyle='#ff3d7f22';rr(150,380,60,H-380,8);cx.fill();
+  cx.fillStyle='#3d2a8c';cx.fillRect(140,H-10,80,10);
+  if(F.lane){cx.fillStyle='#4a4d57';cx.fillRect(330,0,30,H);cx.fillStyle='#fff';for(let y=0;y<H;y+=58)cx.fillRect(332,y,26,2);cx.fillStyle='#2f8cff';rr(334,6,22,22,4);cx.fill();label('P',345,23,15,'#fff');cx.fillStyle='#7a7d86';cx.fillRect(322,430,10,60)}
+  // escalator
+  if(F.boost){cx.fillStyle='#0003';rr(28,508,100,62,6);cx.fill();cx.fillStyle='#9aa3b5';rr(24,500,100,62,6);cx.fill();
+   cx.fillStyle='#5d6577';const o=(perf/40)%10;for(let i=0;i<7;i++)cx.fillRect(34,504+((i*10+o)%60),80,4);
+   cx.fillStyle='#2a1d66';cx.fillRect(24,500,8,62);cx.fillRect(116,500,8,62);label('▲',74,496,12,'#ffd447')}
+  // fountain
+  if(F.deco){const x=210,y=540;cx.fillStyle='#0002';ell(x,y+6,38,16);cx.fill();cx.fillStyle='#c9cfe0';ell(x,y,38,16);cx.fill();cx.fillStyle='#4fb7ff';ell(x,y,32,12);cx.fill();
+   for(let i=0;i<6;i++){const a=perf/500+i,h=10+6*Math.sin(perf/200+i);cx.fillStyle=`hsla(${(perf/20+i*60)%360} 90% 70% / .8)`;cx.beginPath();cx.arc(x+Math.cos(a)*14,y-h-Math.sin(a)*4,3,0,7);cx.fill()}
+   cx.fillStyle='#fff';rr(x-3,y-22,6,22,2);cx.fill()}},
+ station({cx,rr,perf,label},o){const x=o.x,[nm,c,wc]=SHOPS[Math.round((x-55)/80)]||SHOPS[0];
+  cx.fillStyle='#0003';rr(x-30,72,60,54,6);cx.fill();
+  cx.fillStyle='#f7f7fb';rr(x-30,66,60,54,6);cx.fill();
+  cx.fillStyle=wc;rr(x-24,84,48,28,3);cx.fill();
+  // products in the window
+  for(let i=0;i<3;i++){const px=x-15+i*15,b=Math.sin(perf/400+i+x)*1.5;cx.fillStyle=i%2?c:'#fff';rr(px-5,96+b,10,12,2);cx.fill()}
+  cx.fillStyle='#ffffff70';cx.beginPath();cx.moveTo(x-20,84);cx.lineTo(x-10,84);cx.lineTo(x-22,112);cx.lineTo(x-24,112);cx.fill();
+  // striped awning
+  for(let i=0;i<6;i++){cx.fillStyle=i%2?'#fff':c;cx.beginPath();cx.moveTo(x-30+i*10,66);cx.lineTo(x-20+i*10,66);cx.lineTo(x-20+i*10,76);cx.arc(x-25+i*10,76,5,0,Math.PI);cx.fill()}
+  cx.fillStyle=c;rr(x-30,112,60,8,3);cx.fill();label(nm,x,119,nm.length>6?6.5:8,'#fff')},
+ dock({cx,rr}){
+  cx.fillStyle='#0003';rr(36,344,200,38,8);cx.fill();cx.fillStyle='#fff';rr(36,336,200,38,8);cx.fill();cx.fillStyle='#ff3d7f';rr(36,358,200,16,8);cx.fill();
+  cx.fillStyle='#5b3fc4';cx.fillRect(36,354,200,4);
+  cx.fillStyle='#e8e4f5';rr(55,310,32,14,4);cx.fill();
+  cx.fillStyle='#2a2d3a';rr(166,326,28,18,4);cx.fill();cx.fillStyle='#7fe0a4';rr(170,329,20,7,2);cx.fill()},
+ customer({guy,cx,rr},c){guy(c.x,c.y,c.col,{t:c.v<.5?'hair':'cap',c:c.v<.25?'#3a2a1a':c.v<.5?'#c9852e':'#ff3d7f'},c.got,c.face||1,1);
+  if(c.out){const s=c.x+(c.face>0?-12:12);cx.fillStyle=c.v<.5?'#ff5c9a':'#2f8cff';rr(s-5,c.y-20,10,12,2);cx.fill();cx.strokeStyle='#333';cx.lineWidth=1.2;cx.beginPath();cx.arc(s,c.y-20,3,Math.PI,0);cx.stroke()}},
+ vehicle({cx,rr},c){cx.fillStyle='#0003';rr(333,c.y-22,26,48,8);cx.fill();cx.fillStyle=c.col;rr(332,c.y-26,26,48,8);cx.fill();cx.fillStyle='#bfe3ff';rr(335,c.y-20,20,10,3);cx.fill();rr(335,c.y+8,20,8,3);cx.fill();
+  cx.fillStyle='#fff6';rr(335,c.y-4,20,8,3);cx.fill()}
+};
+</script>
+<script src="cloud.js"></script>
+<script src="engine.js"></script>
+</body>
+</html>
