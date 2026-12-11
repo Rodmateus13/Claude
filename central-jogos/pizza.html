@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Forno Infinito</title>
+<title>Pizza Express</title>
 <meta name="claude:search" content="Jogo idle de pizzaria em que você anda pelo salão, tira pizzas dos fornos, abastece o balcão e recolhe o dinheiro dos clientes. Gaste nos quadrados de desbloqueio para abrir fornos, contratar ajudantes, caixa e drive-thru, e depois abra filiais cada vez mais lucrativas. Tem som, seta guia e ganhos enquanto você está fora.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
@@ -52,10 +52,14 @@ function scene(i,{cx,rr,ell,W,perf,label}){const k=i%10;
  else if(k===8){sky('#000','#141428');stars(24);cx.fillStyle='#9a9aa6';cx.beginPath();cx.arc(40,64,40,Math.PI,0);cx.fill();cx.fillStyle='#7a7a86';for(const[x,y,r]of[[30,48,5],[52,54,4]]){cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}
   cx.fillStyle='#2f8cff';cx.beginPath();cx.arc(310,26,12,0,7);cx.fill();cx.fillStyle='#5cc46a';ell(306,24,4,3);cx.fill()}
  else{sky('#c8572f','#f0a070');cx.fillStyle='#a8401f';for(const[x,w]of[[0,90],[260,100]]){cx.beginPath();cx.moveTo(x,64);cx.lineTo(x+w/2,30);cx.lineTo(x+w,64);cx.fill()}cx.fillStyle='#ffffff40';cx.beginPath();cx.arc(330,64,30,Math.PI,0);cx.fill()}}
+// lit menu board: pizza, drink and fries combos
+function menu({cx,rr,label,perf},x){cx.fillStyle='#1d1d22';rr(x,6,90,50,6);cx.fill();cx.strokeStyle=`rgba(255,207,46,${.6+.4*Math.sin(perf/500+x)})`;cx.lineWidth=2;rr(x+1,7,88,48,6);cx.stroke();
+ for(let k=0;k<3;k++){const ix=x+16+k*29;cx.fillStyle='#e3a24f';cx.beginPath();cx.arc(ix,24,8,0,7);cx.fill();cx.fillStyle='#d23a26';cx.beginPath();cx.arc(ix,24,6,0,7);cx.fill();
+  cx.fillStyle=k===1?'#e0432f':'#ffcf2e';rr(ix+5,26,6,9,1);cx.fill();label('COMBO '+(k+1),ix+2,48,7,'#ffcf2e')}}
 window.GAME={
  key:'forno-infinito-v1',font:'"Baloo 2",sans-serif',money:'coin',unit:'Filial',items:'pizzas',item1:'pizza',
  biz:['Mercado Bom Preço','Escola Estrela','Hotel Mar Azul','Escritório Alfa','Estádio Municipal','Hospital Central'],vanCol:'#e0432f',
- hall:{reg2:'Caixa 2',hall:'Salão de mesas',tables:'Mesas',cleaner:'Faxineiro'},
+ hall:{reg2:'Caixa 2',hall:'Salão de mesas',tables:'Mesas',cleaner:'Faxineiro',tableCol:'#ffcf2e'},
  aria:'Salão da pizzaria. Arraste ou use as setas para andar.',hint:'Arraste para andar · siga a seta branca',
  names:['Cantina do Bairro','Esquina Central','Quiosque da Praia','Praça do Shopping','Terminal do Aeroporto','Torre Gourmet','Navio de Cruzeiro','Estação Orbital','Base Lunar','Colônia de Marte'],
  extraName:'Filial Galáctica',
@@ -65,7 +69,7 @@ window.GAME={
  stackStep:3.2,stackMax:22,stY:150,dockY:340,barCol:'#ff9b2f',
  dockName:'Balcão',regName:'Caixa',laneName:'Drive',laneLabelY:494,
  lane:{max:4,gap:58,want:3,bx:310,by:-36},
- player:{shirt:'#1f8a70',hat:{t:'chef'}},staff:{shirt:'#e07b1f',hat:{t:'cap',c:'#e07b1f'}},helperHat:'cap',
+ player:{shirt:'#e0432f',hat:{t:'cap',c:'#ffcf2e'}},staff:{shirt:'#e0432f',hat:{t:'cap',c:'#ffcf2e'}},helperHat:'cap',
  confetti:['#e0432f','#ffcf4a','#2e8b47','#fff'],
  unl:[{n:'Forno 2',k:'st',x:135,y:140,c:30},{n:'Ajudante',k:'helper',x:30,y:240,c:70},{n:'Caixa',k:'staff',x:250,y:290,c:120},
   {n:'Mesas externas',k:'boost',x:70,y:470,c:200},{n:'Forno 3',k:'st',x:215,y:140,c:320},{n:'Drive-thru',k:'lane',x:290,y:400,c:500},
@@ -77,9 +81,15 @@ window.GAME={
   floor()
   scene(E.S.idx,E);
   cx.fillStyle='#5c2418';cx.fillRect(0,60,W,6);
-  cx.fillStyle='#fffc';rr(105,18,150,38,8);cx.fill();label('PIZZARIA',180,36,15,'#e0432f');label('Sabor da casa: '+FLAV[E.S.idx%FLAV.length][0],180,50,9.5,'#fff');
+  menu(E,8);menu(E,262);
+  cx.fillStyle='#e0432f';rr(110,14,140,44,10);cx.fill();cx.strokeStyle='#ffcf2e';cx.lineWidth=3;rr(112,16,136,40,9);cx.stroke();
+  label('PIZZA EXPRESS',180,36,15,'#ffcf2e');label('Sabor da casa: '+FLAV[E.S.idx%FLAV.length][0],180,51,9,'#fff');
+  // self-service kiosks by the wall
+  for(const y of[296,338]){cx.fillStyle='#0003';rr(10,y+2,20,38,4);cx.fill();cx.fillStyle='#e0432f';rr(8,y,20,38,4);cx.fill();cx.fillStyle='#9fe6ff';rr(11,y+4,14,16,2);cx.fill();cx.fillStyle='#ffcf2e';cx.fillRect(11,y+24,14,3)}
+  if(F.hall){cx.fillStyle='#5cc8ff55';rr(168,688,70,84,12);cx.fill();cx.fillStyle='#ff5c9a';cx.beginPath();cx.moveTo(176,700);cx.lineTo(196,700);cx.lineTo(230,760);cx.lineTo(214,760);cx.fill();cx.fillStyle='#ffcf2e';rr(172,694,28,12,3);cx.fill();for(const[x,c]of[[226,'#2f8cff'],[184,'#5cc46a']]){cx.fillStyle=c;cx.beginPath();cx.arc(x,752+(x%3),5,0,7);cx.fill()}label('KIDS',203,782,10,'#fff')}
   cx.fillStyle='#6b4a2b';cx.fillRect(150,H-10,60,10);
-  if(F.lane){cx.fillStyle='#3d3f45';cx.fillRect(330,0,30,H);cx.fillStyle='#f5d34a';for(let y=0;y<H;y+=40)cx.fillRect(344,y,2,20);cx.fillStyle='#7a7d86';cx.fillRect(322,430,10,60)}
+  if(F.lane){cx.fillStyle='#3d3f45';cx.fillRect(330,0,30,H);cx.fillStyle='#f5d34a';for(let y=0;y<H;y+=40)cx.fillRect(344,y,2,20);cx.fillStyle='#0003';rr(312,424,20,72,4);cx.fill();cx.fillStyle='#e0432f';rr(310,420,20,72,4);cx.fill();cx.fillStyle='#9fe6ff';rr(313,440,14,26,3);cx.fill();cx.fillStyle='#ffcf2e';rr(306,410,28,12,3);cx.fill();label('DRIVE',320,420,8,'#e0432f');
+   cx.fillStyle='#222';rr(310,350,18,34,3);cx.fill();cx.fillStyle='#ffcf2e';for(let k=0;k<3;k++)cx.fillRect(313,355+k*9,12,4)}
   if(F.boost)for(const[x,y]of[[50,520],[100,545]]){cx.fillStyle='#0002';ell(x,y+8,20,7);cx.fill();cx.fillStyle='#c98a4b';ell(x,y,20,12);cx.fill();cx.fillStyle='#fff';ell(x,y-1,14,8);cx.fill();cx.fillStyle='#e0432f';for(let i=-12;i<14;i+=6)cx.fillRect(x+i,y-7,3,14)}
   if(F.deco){for(const x of[20,312]){if(F.lane&&x>300)continue;cx.fillStyle='#2e7d4a';cx.beginPath();cx.arc(x,92,12,0,7);cx.fill();cx.fillStyle='#7a4a2a';rr(x-8,100,16,14,3);cx.fill()}cx.fillStyle='#ffd25e';for(let x=10;x<W;x+=22){cx.beginPath();cx.arc(x,70,3,0,7);cx.fill()}}},
  station({cx,rr,perf},o){const x=o.x;
@@ -88,11 +98,14 @@ window.GAME={
   const g=.5+.5*Math.sin(perf/200+x);cx.fillStyle=`rgba(255,${120+g*60|0},40,.95)`;cx.beginPath();cx.arc(x,104,13,Math.PI,0);cx.fill();
   cx.fillStyle='#ffffff30';for(let i=0;i<2;i++){const t=(perf/1200+i*.5+x)%1;cx.beginPath();cx.arc(x-6+i*12,62-t*24,4+t*5,0,7);cx.fill()}},
  dock({cx,rr}){
-  cx.fillStyle='#0003';rr(36,344,200,38,8);cx.fill();cx.fillStyle='#e0432f';rr(36,336,200,38,8);cx.fill();cx.fillStyle='#fff';rr(36,336,200,14,8);cx.fill();
-  cx.fillStyle='#fff';for(let x=46;x<230;x+=20)cx.fillRect(x,352,10,20);
+  cx.fillStyle='#0003';rr(36,344,200,38,8);cx.fill();cx.fillStyle='#e0432f';rr(36,336,200,38,8);cx.fill();cx.fillStyle='#d9d9de';rr(36,336,200,14,8);cx.fill();
+  cx.fillStyle='#ffcf2e';cx.fillRect(36,358,200,5);
+  cx.fillStyle='#b5773c';for(let k=0;k<3;k++)rr(200,326-k*3,30,10,2),cx.fill();
   cx.fillStyle='#ececec';rr(55,310,32,14,4);cx.fill();
+  cx.fillStyle='#555';rr(238,300,26,44,4);cx.fill();cx.fillStyle='#e0432f';rr(240,302,22,12,2);cx.fill();for(const[x,c]of[[244,'#3b2a1a'],[251,'#ffcf2e'],[258,'#5cc46a']]){cx.fillStyle=c;cx.fillRect(x-2,318,4,10)}
   cx.fillStyle='#444';rr(166,326,28,18,4);cx.fill();cx.fillStyle='#7fe0a4';rr(170,329,20,7,2);cx.fill()},
- customer({guy},c){guy(c.x,c.y,c.col,{t:c.v<.5?'hair':'cap',c:c.v<.25?'#3a2a1a':c.v<.5?'#c9852e':'#2b4a8b'},c.got,c.face||1,1)},
+ customer({guy,cx,rr},c){guy(c.x,c.y,c.col,{t:c.v<.5?'hair':'cap',c:c.v<.25?'#3a2a1a':c.v<.5?'#c9852e':'#2b4a8b'},c.got,c.face||1,1);
+  if(c.out){cx.fillStyle='#b5773c';rr(c.x-13,c.y-27,26,5,2);cx.fill();cx.fillStyle='#e0432f';rr(c.x+5,c.y-38,7,11,2);cx.fill();cx.fillStyle='#fff';cx.fillRect(c.x+5,c.y-34,7,2);cx.fillStyle='#ffcf2e';cx.fillRect(c.x-10,c.y-32,8,5)}},
  vehicle({cx,rr},c){cx.fillStyle='#0003';rr(333,c.y-22,26,48,8);cx.fill();cx.fillStyle=c.col;rr(332,c.y-26,26,48,8);cx.fill();cx.fillStyle='#bfe3ff';rr(335,c.y-20,20,10,3);cx.fill();rr(335,c.y+8,20,8,3);cx.fill();
   cx.fillStyle='#fff6';rr(335,c.y-4,20,8,3);cx.fill()}
 };
