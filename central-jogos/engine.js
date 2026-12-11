@@ -117,7 +117,7 @@ const topOf=(x,y,n)=>({x,y:y-Math.max(0,n-1)*G.stackStep});
 const pTop=()=>topOf(P.x,P.y-46,P.c),hTop=h=>()=>topOf(h.x,h.y-46,h.c);
 function bump(){const c=$('cash');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
 
-function earn(v,quiet){S.money+=v;S.earned=(S.earned||0)+v;if(!quiet)prog('cash',v)}
+function earn(v,quiet){S.money+=v;S.earned=(S.earned||0)+v;S.eb=(S.eb||0)+v/gmul();if(!quiet)prog('cash',v)}
 // ---------- daily missions ----------
 const MS={sell:['Venda',' '+G.items],cash:['Ganhe',' em dinheiro'],clean:['Limpe',' mesas'],order:['Entregue',' pedidos'],unlock:['Desbloqueie',' itens'],up:['Compre',' melhorias']};
 function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
@@ -354,10 +354,10 @@ $('mcl').onclick=()=>msh.classList.remove('on');
 msh.addEventListener('click',e=>{if(e.target===msh)msh.classList.remove('on')});
 
 // ---------- prestige: sell the chain, keep stars (+10% income each) ----------
-const starsFor=()=>Math.floor(Math.sqrt((S.earned||0)/(G.price*2000)));
+const starsFor=()=>Math.floor(Math.sqrt((S.eb||0)/(G.price*2000))); // base earnings only, else stars snowball
 const canPrestige=()=>S.idx>=2&&starsFor()>0;
 function prestige(){const keep={stars:(S.stars||0)+starsFor(),mute:S.mute,ms:S.ms,v:S.v};
- S={money:0,idx:0,un:0,paid:0,up:Object.fromEntries(Object.keys(S.up).map(k=>[k,0])),rate:0,last:Date.now(),br:[],earned:0,boost:0,...keep};
+ S={money:0,idx:0,un:0,paid:0,up:Object.fromEntries(Object.keys(S.up).map(k=>[k,0])),rate:0,last:Date.now(),br:[],earned:0,eb:0,boost:0,...keep};
  build();save(1);toast(`Rede vendida! Agora você tem ★${S.stars}`);SFX.unlock();burst(P.x,P.y-30,80,G.confetti)}
 $('pgy').onclick=()=>{$('psh').classList.remove('on');sh.classList.remove('on');prestige()};
 $('pgn').onclick=()=>$('psh').classList.remove('on');

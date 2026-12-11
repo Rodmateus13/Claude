@@ -6,7 +6,7 @@ body{margin:0;background:var(--bg);color:#fff;font:16px/1.4 var(--font);overflow
 .top{display:flex;align-items:center;gap:8px;padding:8px max(3vw,10px) 6px}
 .ttl{flex:1}
 .top h1{font-size:18px;line-height:1.05;margin:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.top small{display:block;font-size:13px;opacity:.85;font-weight:500;white-space:nowrap}
+.top small{display:block;font-size:13px;opacity:.85;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cash{background:#fff;color:#1d1a15;border-radius:99px;padding:3px 12px 3px 5px;font-weight:800;font-size:19px;display:flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cash.bump{animation:bump .25s}
 @keyframes bump{50%{transform:scale(1.15)}}
