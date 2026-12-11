@@ -3,6 +3,7 @@
 const G=window.GAME,W=360,H=900,HALL=640,OX=[55,135,215,295];
 // expansion below the shop: a dining hall with tables, a cleaner and more staff, unlocked before the next branch
 const HX=Object.assign({hall:'Salão de mesas',tables:'Mesas',cleaner:'Faxineiro',helper:'Ajudante',dinerIsCustomer:true,tableCol:'#c98a4b'},G.hall);
+const LX=[180,115],Q2=Math.floor((520-G.qY)/G.qGap)+1;
 const TABLES=[[55,710],[125,710],[255,710],[255,810],[55,810],[125,810]];
 const SPK='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const MUTE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -55,7 +56,7 @@ const NX=G.unl[G.unl.length-1].c;
 const UNL=[...G.unl.slice(0,-1),
  {n:HX.hall,k:'hall',x:90,y:600,c:NX*1.1},{n:HX.tables+' 1-2',k:'tables',x:90,y:710,c:NX*1.3},{n:HX.cleaner,k:'cleaner',x:190,y:860,c:NX*1.7},
  {n:HX.tables+' 3-4',k:'tables',x:255,y:760,c:NX*2.1},{n:HX.helper+' 4',k:'helper',x:30,y:240,c:NX*2.6},{n:HX.tables+' 5-6',k:'tables',x:90,y:810,c:NX*3.2},
- {n:HX.helper+' 5',k:'helper',x:30,y:240,c:NX*4},{...G.unl[G.unl.length-1],c:NX*5}];
+ {n:HX.helper+' 5',k:'helper',x:30,y:240,c:NX*4},{n:(HX.reg2||'Caixa 2'),k:'reg2',x:115,y:290,c:NX*4.5},{...G.unl[G.unl.length-1],c:NX*5}];
 const padCost=()=>UNL[S.un].c*mult();
 const name=(i=S.idx)=>G.names[i]||(G.extraName+' '+(i-G.names.length+2));
 // finished branches keep earning on their own; investing in one adds its base rate again
@@ -68,7 +69,7 @@ const passive=()=>{let r=0;for(let i=0;i<S.idx;i++)r+=brRate(i);return r};
 let P,st,dock,F,tables,diners,cleaner,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
 const mkSt=x=>({x,n:0,t:0,pop:0,b:0});
 const mkHelper=()=>({x:30,y:240,c:0,t:0,b:0,m:'get',o:null,d:null,face:1,col:['#3b82c4','#8a4fd1','#2e9e5b'][helpers.length%3]});
-function apply(u){({st:()=>st.push(mkSt(u.x)),helper:()=>helpers.push(mkHelper()),staff:()=>F.staff=1,boost:()=>F.boost=1,lane:()=>F.lane={n:0,pop:0,fly:0},deco:()=>F.deco=1,hall:()=>F.hall=1,
+function apply(u){({st:()=>st.push(mkSt(u.x)),helper:()=>helpers.push(mkHelper()),staff:()=>F.staff=1,boost:()=>F.boost=1,lane:()=>F.lane={n:0,pop:0,fly:0},deco:()=>F.deco=1,reg2:()=>F.reg2=1,hall:()=>F.hall=1,
  tables:()=>{for(let i=0;i<2;i++){const[x,y]=TABLES[tables.length];tables.push({x,y,st:'free',tip:0,c:0,b:0})}},cleaner:()=>cleaner={x:190,y:860,t:0,face:1,tg:null}})[u.k]()}
 function build(){
  P={x:140,y:260,c:0,t:0,face:1};st=[mkSt(55)];dock={n:0,pop:0};F={staff:0,boost:0,deco:0,lane:null};
@@ -146,16 +147,16 @@ function step(dt){
    if(!h.d){const lane=F.lane&&i%2===1;
     h.d=lane&&F.lane.n<40||(!lane&&dock.n>=40&&F.lane)?{x:300,y:460+off,s:F.lane}:{x:70+off,y:322,s:dock}}
    if(mv(h,h.d.x,h.d.y,hspd(),dt)&&h.t>.15){if(h.c>0&&h.d.s.n<40){const f=hTop(h)(),d=h.d;h.c--;d.s.n++;d.s.pop=1;h.t=0;flyIt(f.x,f.y,d.s,d.s===dock?()=>topOf(70,G.dockY,dock.n):()=>topOf(304,470,F.lane.n))}if(!h.c){h.m='get';h.d=null}}}});
- // walk-in customers
- if((spawnT-=dt)<0){spawnT=(F.boost?2:3.4)/(1+tables.length*.08)*(.7+Math.random()*.6);if(custs.filter(c=>!c.out).length<(F.boost?G.qMax[1]:G.qMax[0])+(F.hall?2:0))
-  custs.push({x:180,y:H+60,want:1+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,face:1,col:`hsl(${Math.random()*360|0} 60% 55%)`,v:Math.random()})}
- let qi=0;
+ // walk-in customers: a second register opens a second, shorter line with its own cashier
+ const pickLine=()=>{if(!F.reg2)return 0;const n=l=>custs.filter(c=>!c.out&&c.l===l).length;return n(1)<Q2&&n(1)<n(0)?1:0};
+ if((spawnT-=dt)<0){spawnT=(F.boost?2:3.4)/(1+tables.length*.08)*(.7+Math.random()*.6);if(custs.filter(c=>!c.out).length<(F.boost?G.qMax[1]:G.qMax[0])+(F.hall?2:0)+(F.reg2?Q2:0))
+  custs.push({l:pickLine(),x:180,y:H+60,want:1+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,face:1,col:`hsl(${Math.random()*360|0} 60% 55%)`,v:Math.random()})}
+ const qi=[0,0];
  for(const c of custs){
   if(c.out){if(mv(c,180,H+80,G.cSpeed,dt))c.gone=1;continue}
-  const at=mv(c,180,G.qY+qi*G.qGap,G.cSpeed,dt);
-  if(qi===0&&at&&staffed()&&dock.n>0&&(c.t+=dt)>(F.staff?serveT():.3)){c.t=0;{const f=topOf(70,G.dockY,dock.n);flyIt(f.x,f.y,c,()=>({x:c.x,y:c.y-30}))}dock.n--;c.got++;
-   if(c.got>=c.want){const v=price()*c.want*(F.boost?1.2:1);piles[0].v+=v;secInc+=v;c.out=1;c.j=.001;fly(c.x,c.y-50,G.happy,'#fff');SFX.sell();seat(c,c.want)}}
-  qi++}
+  const l=c.l||0,i=qi[l]++,at=mv(c,LX[l],G.qY+i*G.qGap,G.cSpeed,dt);
+  if(i===0&&at&&(l?F.reg2:staffed())&&dock.n>0&&(c.t+=dt)>(F.staff||l?serveT():.3)){c.t=0;{const f=topOf(70,G.dockY,dock.n);flyIt(f.x,f.y,c,()=>({x:c.x,y:c.y-30}))}dock.n--;c.got++;
+   if(c.got>=c.want){const v=price()*c.want*(F.boost?1.2:1);piles[0].v+=v;secInc+=v;c.out=1;c.j=.001;fly(c.x,c.y-50,G.happy,'#fff');SFX.sell();seat(c,c.want)}}}
  custs=custs.filter(c=>!c.gone);
  // side lane vehicles
  if(F.lane){
@@ -269,15 +270,16 @@ function draw(){
   cx.save();cx.translate(pd.x,pd.y);cx.scale(pul,pul);cx.fillStyle='#0005';rr(-27,-21,54,42,9);cx.fill();cx.fillStyle='#3cb371';rr(-27,21-42*p,54,42*p,9);cx.fill();
   cx.setLineDash([6,4]);cx.lineWidth=3;cx.strokeStyle=ok?'#fff':'#fff9';rr(-27,-21,54,42,9);cx.stroke();cx.setLineDash([]);cx.restore();
   label(pd.n,pd.x,pd.y-28,13);label(fmt(c-S.paid),pd.x,pd.y+6,15,ok?'#9cf59f':'#ffe066')}
- G.dock(E);stack(70,G.dockY,dock.n-dock.fly,dock.pop);label(G.dockName,70,300,12);
+ G.dock(E);if(F.reg2){cx.fillStyle='#444';rr(101,326,28,18,4);cx.fill();cx.fillStyle='#7fe0a4';rr(105,329,20,7,2);cx.fill()}stack(70,G.dockY,dock.n-dock.fly,dock.pop);label(G.dockName,70,300,12);
  if(!F.staff){label(G.regName,180,290,12);cx.strokeStyle=staffed()?'#3cb371':'#fff9';cx.lineWidth=2.5;cx.setLineDash([4,4]);cx.beginPath();cx.arc(180,316,22,0,7);cx.stroke();cx.setLineDash([])}
  for(const p of piles)if(p.v>0)pile(p);
  const ppl=[...diners.map(d=>({y:d.y,f:()=>{guy(d.x,d.y,d.col,{t:d.v<.5?'hair':'cap',c:d.v<.25?'#3a2a1a':d.v<.5?'#c9852e':'#2b4a8b'},0,d.face,!d.sit)}})),
   ...(cleaner?[{y:cleaner.y,f:()=>{guy(cleaner.x,cleaner.y,'#7d8a96',{t:'cap',c:'#4a5560'},0,cleaner.face,1);cx.fillStyle='#c9a46b';cx.fillRect(cleaner.x+10,cleaner.y-30,2,26);cx.fillStyle='#e8d48a';rr(cleaner.x+6,cleaner.y-6,10,6,2);cx.fill()}}]:[]),
-  ...custs.map(c=>({y:c.y,f:()=>{const jy=c.j?Math.sin(c.j*Math.PI)*12:0;cx.save();cx.translate(0,-jy);G.customer(E,{...c,got:c.got-(c.fly||0)});cx.restore();if(!c.out&&c.y<620)bubble(c.x+G.bub[0],c.y+G.bub[1],c.want-c.got)}})),
+  ...custs.map(c=>({y:c.y,f:()=>{const jy=c.j?Math.sin(c.j*Math.PI)*12:0;cx.save();cx.translate(0,-jy);G.customer(E,{...c,got:c.got-(c.fly||0)});cx.restore();if(!c.out&&c.y<620)bubble(c.x+(c.l?-G.bub[0]:G.bub[0]),c.y+G.bub[1],c.want-c.got)}})),
   ...helpers.map(h=>({y:h.y,f:()=>{const e=Math.max(.01,back(h.b,1));cx.save();cx.translate(h.x,h.y);cx.scale(e,e);cx.translate(-h.x,-h.y);guy(h.x,h.y,h.col,{t:G.helperHat,c:h.col},h.c-(h.fly||0),h.face,1);cx.restore()}})),
   {y:P.y,f:()=>guy(P.x,P.y,G.player.shirt,G.player.hat,P.c-P.fly,P.face,P.walk)}];
  if(F.staff)ppl.push({y:318,f:()=>guy(180,318,G.staff.shirt,G.staff.hat,0,1,0)});
+ if(F.reg2)ppl.push({y:318,f:()=>guy(115,318,G.staff.shirt,G.staff.hat,0,1,0)});
  for(const p of parts)if(p.dust){const k=1-p.t/.45;cx.fillStyle=`rgba(255,255,255,${(.45*(1-k)).toFixed(2)})`;cx.beginPath();cx.arc(p.x,p.y-k*6,3+k*5,0,7);cx.fill()}
  ppl.sort((a,b)=>a.y-b.y).forEach(p=>p.f());
  if(P.c>=pcap())label('CHEIO',P.x,P.y-58-Math.min(P.c,G.stackMax)*G.stackStep,12,'#ffe066');
