@@ -20,6 +20,38 @@ body{padding-top:env(safe-area-inset-top)}
 </head>
 <body>
 <script>
+// signature flavour of each branch: name, sauce, cheese, toppings as [colour, rx, ry, spots]
+const DOTS=[[-4,-1],[3,-1.5],[0,1.5],[5,1],[-6,1]];
+const FLAV=[['Margherita','#d23a26','#ffd25e',[['#2e8b47',1.6,.9,[[-1,-1.8],[4,1],[-5,.8]]]]],
+ ['Calabresa','#d23a26','#ffd25e',[['#b5261a',2,1.1,DOTS],['#f3e3c8',1.6,.6,[[1,-.5],[-3,1.5]]]]],
+ ['Quatro queijos','#f2c24a','#fff2b0',[['#fff',2,1,[[-4,-1],[3,1]]],['#e8a93a',1.8,.9,[[2,-1.8],[-2,1.6]]]]],
+ ['Portuguesa','#d23a26','#ffd25e',[['#fff',1.8,1,[[-3,-1]]],['#f5c518',1,.6,[[-3,-1]]],['#3b2a1a',1.2,.7,[[4,0],[0,2],[-6,1]]]]],
+ ['Frango com catupiry','#e9d6a8','#fff6dc',[['#c98a4b',1.8,1,DOTS],['#fff',2.2,1,[[0,-.3]]]]],
+ ['Pepperoni','#c1301c','#ffcf4a',[['#9a1a10',2.4,1.2,[[-4,-1],[4,-1],[0,1.6],[-6,1.4],[6,1.2]]]]],
+ ['Havaiana','#d23a26','#ffd25e',[['#ffe14a',1.8,1,[[-4,-1],[4,1],[0,-1.8]]],['#e98a8a',1.8,.9,[[3,-1.5],[-3,1.5]]]]],
+ ['Chocolate','#5a2f1a','#7a4426',[['#e64a6a',1.6,.9,[[-4,-1],[4,1]]],['#fff',1,.6,[[0,0],[-2,1.8],[3,-1.8]]]]],
+ ['Cósmica','#6a3fc4','#b48cff',[['#7ff0ff',1.4,.8,DOTS],['#fff',.8,.5,[[1,-.5],[-2,1]]]]],
+ ['Marciana','#e0572f','#ff9a5e',[['#5cc46a',1.8,1,DOTS],['#3b2a1a',1,.6,[[2,1],[-2,-1]]]]]];
+// a different setting for each branch, drawn on the back wall
+function scene(i,{cx,rr,ell,W,perf,label}){const k=i%10;
+ const sky=(a,b)=>{const g=cx.createLinearGradient(0,0,0,64);g.addColorStop(0,a);g.addColorStop(1,b);cx.fillStyle=g;cx.fillRect(0,0,W,64)};
+ const stars=n=>{cx.fillStyle='#fff';for(let j=0;j<n;j++){cx.globalAlpha=.4+.5*Math.abs(Math.sin(perf/600+j));cx.fillRect((j*53)%W,(j*31)%58,2,2)}cx.globalAlpha=1};
+ if(k===0){cx.fillStyle='#8c3b2a';cx.fillRect(0,0,W,64);cx.fillStyle='#a84a35';for(let x=0;x<W;x+=24)for(let y=0;y<60;y+=12)cx.fillRect(x+((y/12)%2?12:0),y,22,10)}
+ else if(k===1){cx.fillStyle='#2e6b4f';cx.fillRect(0,0,W,64);for(const x of[20,70,290,340]){cx.fillStyle='#bfe3ff';rr(x-16,10,32,40,4);cx.fill();cx.fillStyle='#ffffff70';cx.fillRect(x-14,12,8,36)}
+  for(let x=0;x<W;x+=20){cx.fillStyle=(x/20)%2?'#fff':'#e0432f';cx.beginPath();cx.moveTo(x,50);cx.lineTo(x+20,50);cx.lineTo(x+10,62);cx.fill()}}
+ else if(k===2){sky('#6fc6f5','#bfe9ff');cx.fillStyle='#2a8fd1';cx.fillRect(0,40,W,24);cx.fillStyle='#fff8';for(let x=0;x<W;x+=30)cx.fillRect((x+perf/40)%(W+30)-30,46+Math.sin(perf/400+x)*2,16,2);
+  cx.fillStyle='#ffe066';cx.beginPath();cx.arc(40,18,10,0,7);cx.fill();for(const x of[300,330]){cx.fillStyle='#7a4a2a';cx.fillRect(x,22,3,24);cx.fillStyle='#2e8b47';for(const a of[-1,0,1]){ell(x+1+a*8,22,10,3);cx.fill()}}}
+ else if(k===3){cx.fillStyle='#5b3fc4';cx.fillRect(0,0,W,64);cx.fillStyle='#9fd8ff55';for(let x=6;x<W;x+=44){rr(x,6,36,14,3);cx.fill()}
+  for(const[x,c]of[[22,'#ff5c9a'],[338,'#2f8cff']]){cx.fillStyle=c;rr(x-18,26,36,26,4);cx.fill();cx.fillStyle='#fff';rr(x-12,32,24,14,2);cx.fill()}}
+ else if(k===4){sky('#8fd0ff','#e2f4ff');const px=(perf/20)%(W+80)-40;label('✈',px,34,26,'#fff');cx.fillStyle='#ffffff90';for(const[x,y]of[[60,20],[250,30]]){ell((x+perf/60)%(W+60)-30,y,16,5);cx.fill()}
+  cx.fillStyle='#3d3f45';for(let x=0;x<W;x+=72)cx.fillRect(x,0,6,64)}
+ else if(k===5){sky('#1b2350','#3a4580');stars(20);for(let x=0;x<W;x+=26){const h=18+((x*37)%30);cx.fillStyle='#141a3a';cx.fillRect(x,64-h,22,h);cx.fillStyle='#ffe9a8';for(let y=64-h+4;y<62;y+=7)for(let wx=x+3;wx<x+20;wx+=6)if((wx*y)%5)cx.fillRect(wx,y,3,3)}}
+ else if(k===6){sky('#7cc6f2','#2a8fd1');cx.fillStyle='#f2f2f2';cx.fillRect(0,0,W,64);for(const x of[30,90,270,330]){cx.fillStyle='#8a96a6';cx.beginPath();cx.arc(x,30,15,0,7);cx.fill();cx.fillStyle='#4fb7ff';cx.beginPath();cx.arc(x,30,11,0,7);cx.fill();cx.fillStyle='#fff8';cx.fillRect(x-11,30+Math.sin(perf/300+x)*3,22,2)}
+  cx.strokeStyle='#e0432f';cx.lineWidth=5;cx.beginPath();cx.arc(60,30,8,0,7);cx.stroke()}
+ else if(k===7){sky('#05061a','#1a1f4a');stars(28);cx.fillStyle='#2f8cff';cx.beginPath();cx.arc(320,38,18,0,7);cx.fill();cx.fillStyle='#5cc46a';ell(314,34,7,5);cx.fill();ell(326,44,5,3);cx.fill();cx.fillStyle='#8a96a6';cx.fillRect(0,56,W,8)}
+ else if(k===8){sky('#000','#141428');stars(24);cx.fillStyle='#9a9aa6';cx.beginPath();cx.arc(40,64,40,Math.PI,0);cx.fill();cx.fillStyle='#7a7a86';for(const[x,y,r]of[[30,48,5],[52,54,4]]){cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}
+  cx.fillStyle='#2f8cff';cx.beginPath();cx.arc(310,26,12,0,7);cx.fill();cx.fillStyle='#5cc46a';ell(306,24,4,3);cx.fill()}
+ else{sky('#c8572f','#f0a070');cx.fillStyle='#a8401f';for(const[x,w]of[[0,90],[260,100]]){cx.beginPath();cx.moveTo(x,64);cx.lineTo(x+w/2,30);cx.lineTo(x+w,64);cx.fill()}cx.fillStyle='#ffffff40';cx.beginPath();cx.arc(330,64,30,Math.PI,0);cx.fill()}}
 window.GAME={
  key:'forno-infinito-v1',font:'"Baloo 2",sans-serif',money:'coin',unit:'Filial',items:'pizzas',item1:'pizza',
  biz:['Mercado Bom Preço','Escola Estrela','Hotel Mar Azul','Escritório Alfa','Estádio Municipal','Hospital Central'],vanCol:'#e0432f',
@@ -39,13 +71,13 @@ window.GAME={
   {n:'Mesas externas',k:'boost',x:70,y:470,c:200},{n:'Forno 3',k:'st',x:215,y:140,c:320},{n:'Drive-thru',k:'lane',x:290,y:400,c:500},
   {n:'Ajudante 2',k:'helper',x:30,y:240,c:800},{n:'Forno 4',k:'st',x:295,y:140,c:1100},{n:'Decoração',k:'deco',x:90,y:600,c:1600},
   {n:'Ajudante 3',k:'helper',x:30,y:240,c:2200},{n:'Nova filial!',k:'next',x:270,y:600,c:3500}],
- item({cx,ell},x,y,top){cx.fillStyle='#b8702a';ell(x,y+1.5,13,6);cx.fill();cx.fillStyle='#e3a24f';ell(x,y,13,6);cx.fill();
-  if(top){cx.fillStyle='#d23a26';ell(x,y,10,4.5);cx.fill();cx.fillStyle='#ffd25e';ell(x,y-.3,8.5,3.6);cx.fill();cx.fillStyle='#b5261a';for(const[a,b]of[[-4,-1],[3,-1.5],[0,1.5],[5,1]]){ell(x+a,y+b,1.8,1);cx.fill()}cx.fillStyle='#2e8b47';ell(x-1,y-1.8,1.4,.8);cx.fill()}},
- back({floor,cx,rr,ell,fc,F,W,H,stack,label}){
+ item({cx,ell,S},x,y,top){const f=FLAV[S.idx%FLAV.length];cx.fillStyle='#b8702a';ell(x,y+1.5,13,6);cx.fill();cx.fillStyle='#e3a24f';ell(x,y,13,6);cx.fill();
+  if(top){cx.fillStyle=f[1];ell(x,y,10,4.5);cx.fill();cx.fillStyle=f[2];ell(x,y-.3,8.5,3.6);cx.fill();for(const[c,a,b,ps]of f[3]){cx.fillStyle=c;for(const[dx,dy]of ps){ell(x+dx,y+dy,a,b);cx.fill()}}}},
+ back(E){const{floor,cx,rr,ell,F,W,H,label}=E;
   floor()
-  cx.fillStyle='#8c3b2a';cx.fillRect(0,0,W,64);cx.fillStyle='#a84a35';for(let x=0;x<W;x+=24)for(let y=0;y<60;y+=12)cx.fillRect(x+((y/12)%2?12:0),y,22,10);
+  scene(E.S.idx,E);
   cx.fillStyle='#5c2418';cx.fillRect(0,60,W,6);
-  cx.fillStyle='#fff8';rr(110,14,140,32,8);cx.fill();label('PIZZARIA',180,37,18,'#e0432f');
+  cx.fillStyle='#fffc';rr(105,18,150,38,8);cx.fill();label('PIZZARIA',180,36,15,'#e0432f');label('Sabor da casa: '+FLAV[E.S.idx%FLAV.length][0],180,50,9.5,'#fff');
   cx.fillStyle='#6b4a2b';cx.fillRect(150,H-10,60,10);
   if(F.lane){cx.fillStyle='#3d3f45';cx.fillRect(330,0,30,H);cx.fillStyle='#f5d34a';for(let y=0;y<H;y+=40)cx.fillRect(344,y,2,20);cx.fillStyle='#7a7d86';cx.fillRect(322,430,10,60)}
   if(F.boost)for(const[x,y]of[[50,520],[100,545]]){cx.fillStyle='#0002';ell(x,y+8,20,7);cx.fill();cx.fillStyle='#c98a4b';ell(x,y,20,12);cx.fill();cx.fillStyle='#fff';ell(x,y-1,14,8);cx.fill();cx.fillStyle='#e0432f';for(let i=-12;i<14;i+=6)cx.fillRect(x+i,y-7,3,14)}
