@@ -4,90 +4,233 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Mega Shopping</title>
-<meta name="claude:search" content="Jogo idle de shopping em que você anda pelos corredores, pega sacolas nas lojas e abastece o caixa para os clientes. Abra lojas, contrate repositores e caixas, monte a praça de alimentação, o estacionamento e a escada rolante, pegue ladrões em fuga e compre shoppings cada vez maiores.">
+<meta name="claude:search" content="Jogo de gerenciar um shopping: construa lojas em cada andar, junte lojas que combinam para ganhar bônus, colete o caixa, contrate gerentes, suba novos andares, faça campanhas e aproveite a Black Friday. Toque nos clientes VIP e pegue os ladrões.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="engine.css">
 <style>
 /* VOICE: vibrante, urbano, de vitrine
-   IDEA: um shopping visto do alto em dia de liquidação
-   PICTURE: vitrines coloridas, piso brilhante, sacolas, estacionamento ao lado
+   IDEA: um prédio de shopping em corte, crescendo andar por andar
+   PICTURE: vitrines coloridas lado a lado, gente passeando com sacolas, estacionamento embaixo
    COLOUR and TYPE: roxo dominante, rosa de destaque, dourado nas moedas; Nunito
-   LAYOUT: barra fina no topo com progresso, shopping ocupando o resto, painéis subindo de baixo */
+   LAYOUT: topo com dinheiro, prédio rolando no meio, painel da loja embaixo */
 :root{color-scheme:light dark;--bg:light-dark(#5b3fc4,#24184f);--acc:#ff3d7f;--acc-s:#a3124a;--acc-ink:#fff;--card:light-dark(#fff8fc,#221b33);--cink:light-dark(#2a1f3d,#f1ecfa);--font:Nunito,system-ui,sans-serif}
 body{padding-top:env(safe-area-inset-top)}
+.dock{padding:8px max(3vw,10px) calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;background:#0003}
+.selp{background:var(--card);color:var(--cink);border-radius:14px;padding:8px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;min-height:62px}
+.selp b{display:block;font-size:16px;line-height:1.15}.selp span{font-size:13px;opacity:.75}
+.selp button{min-height:46px;padding:0 10px;font-size:14px;line-height:1.05}
+.selp .hintp{grid-column:1/-1;text-align:center;font-weight:700;opacity:.8}
+.glob{display:grid;grid-template-columns:1fr 1fr;gap:8px}.glob button{font-size:14px;line-height:1.1;min-height:46px}
+.panel h3{margin:14px 0 0;font-size:18px}
+.row i{font-style:normal;font-size:22px;margin-right:4px}
 </style>
 </head>
 <body>
-<script>
-const SHOPS=[['MODA','#ff5c9a','#ffd0e2'],['TÊNIS','#2f8cff','#cfe4ff'],['TECH','#3a3f55','#9be7ff'],['BRINQUEDOS','#ffb020','#fff0c2']];
-window.GAME={
- key:'mega-shopping-v1',font:'Nunito,sans-serif',money:'bill',unit:'Shopping',items:'sacolas',item1:'sacola',mb:4,
- olds:['Meus shoppings','sozinhos','seus shoppings antigos'],thief:'Ladrão',
- biz:['Cinema Estrela','Hotel Plaza','Escritório Central','Academia Fit','Escola Futuro','Hospital Vida'],vanCol:'#ff3d7f',
- hall:{reg2:'Caixa 2',hall:'Praça de alimentação',tables:'Mesas',cleaner:'Faxineiro',tableCol:'#f2f2f2'},
- aria:'Corredor do shopping. Arraste ou use as setas para andar.',hint:'Arraste para andar · siga a seta branca',
- names:['Galeria do Bairro','Shopping Centro','Mall da Praia','Plaza Avenida','Shopping Aeroporto','Mega Mall','Outlet Premium','Shopping Diamante','Mall Internacional','Shopping Lunar'],
- extraName:'Shopping Galáctico',
- floors:[['#eef0f6','#e2e5ee'],['#f6eef2','#ece1e7'],['#eaf3f2','#dceae8'],['#f4f1e8','#e9e4d6'],['#ecebf7','#dfddf0'],['#f2ecf8','#e6dcf1'],['#e8eef6','#d9e2ee'],['#f5f0f0','#ebe2e2'],['#eef4ea','#e0eadb'],['#e6e4f2','#d6d3e9']],
- ups:{spd:'Tênis de marca',cap:'Carrinho de compras',oven:'Estoque rápido',price:'Grifes famosas',pat:'Liquidação',obatch:'Fornecedores',ocap:'Depósito maior',hspd:'Repositores treinados',hcap:'Carrinhos da equipe'},
- price:12,prodT:2.6,upBase:90,qMax:[6,8],qY:398,qGap:34,cSpeed:95,bub:[34,-24],happy:'★',
- stackStep:4,stackMax:20,stY:150,dockY:340,barCol:'#ffd447',
- dockName:'Balcão',regName:'Caixa',laneName:'Estacionamento',laneLabelY:494,
- lane:{max:4,gap:58,want:5,bx:310,by:-36},
- player:{shirt:'#ff3d7f',hat:{t:'cap',c:'#5b3fc4'}},staff:{shirt:'#5b3fc4',hat:{t:'hair',c:'#2a1a10'}},helperHat:'cap',
- confetti:['#ff3d7f','#ffd447','#5b3fc4','#fff','#2f8cff'],
- unl:[{n:'Loja 2',k:'st',x:135,y:140,c:70},{n:'Repositor',k:'helper',x:30,y:240,c:170},{n:'Caixa',k:'staff',x:250,y:290,c:290},
-  {n:'Escada rolante',k:'boost',x:70,y:470,c:480},{n:'Loja 3',k:'st',x:215,y:140,c:770},{n:'Estacionamento',k:'lane',x:290,y:400,c:1200},
-  {n:'Repositor 2',k:'helper',x:30,y:240,c:1900},{n:'Loja 4',k:'st',x:295,y:140,c:2600},{n:'Fonte luminosa',k:'deco',x:90,y:600,c:3800},
-  {n:'Repositor 3',k:'helper',x:30,y:240,c:5200},{n:'Novo shopping!',k:'next',x:270,y:600,c:8400}],
- // shopping bag
- item({cx,rr},x,y,top){const c=['#ff5c9a','#2f8cff','#ffb020','#5b3fc4'][Math.abs(Math.round(y))%4];
-  cx.fillStyle='#0003';rr(x-9,y-3,18,8,2);cx.fill();cx.fillStyle=c;rr(x-9,y-5,18,8,2);cx.fill();cx.fillStyle='#fff6';cx.fillRect(x-9,y-5,18,2);
-  if(top){cx.strokeStyle='#333';cx.lineWidth=1.4;cx.beginPath();cx.arc(x,y-5,4,Math.PI,0);cx.stroke()}},
- back({floor,cx,rr,ell,F,W,H,perf,label}){
-  floor()
-  // glossy shine stripes on the floor
-  cx.fillStyle='#ffffff40';for(let y=180;y<H;y+=160){cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y-60);cx.lineTo(W,y-44);cx.lineTo(0,y+16);cx.fill()}
-  // mall wall with skylight
-  const g=cx.createLinearGradient(0,0,0,64);g.addColorStop(0,'#3d2a8c');g.addColorStop(1,'#5b3fc4');cx.fillStyle=g;cx.fillRect(0,0,W,64);
-  cx.fillStyle='#9fd8ff55';for(let x=8;x<W;x+=44)rr(x,6,36,14,3),cx.fill();
-  cx.fillStyle='#2a1d66';cx.fillRect(0,60,W,6);
-  cx.fillStyle='#fff';rr(110,26,140,28,8);cx.fill();label('MEGA SHOPPING',180,46,15,'#ff3d7f');
-  // main aisle carpet to the entrance
-  cx.fillStyle='#ff3d7f22';rr(150,380,60,H-380,8);cx.fill();
-  cx.fillStyle='#3d2a8c';cx.fillRect(140,H-10,80,10);
-  if(F.lane){cx.fillStyle='#4a4d57';cx.fillRect(330,0,30,H);cx.fillStyle='#fff';for(let y=0;y<H;y+=58)cx.fillRect(332,y,26,2);cx.fillStyle='#2f8cff';rr(334,6,22,22,4);cx.fill();label('P',345,23,15,'#fff');cx.fillStyle='#7a7d86';cx.fillRect(322,430,10,60)}
-  // escalator
-  if(F.boost){cx.fillStyle='#0003';rr(28,508,100,62,6);cx.fill();cx.fillStyle='#9aa3b5';rr(24,500,100,62,6);cx.fill();
-   cx.fillStyle='#5d6577';const o=(perf/40)%10;for(let i=0;i<7;i++)cx.fillRect(34,504+((i*10+o)%60),80,4);
-   cx.fillStyle='#2a1d66';cx.fillRect(24,500,8,62);cx.fillRect(116,500,8,62);label('▲',74,496,12,'#ffd447')}
-  // fountain
-  if(F.deco){const x=210,y=540;cx.fillStyle='#0002';ell(x,y+6,38,16);cx.fill();cx.fillStyle='#c9cfe0';ell(x,y,38,16);cx.fill();cx.fillStyle='#4fb7ff';ell(x,y,32,12);cx.fill();
-   for(let i=0;i<6;i++){const a=perf/500+i,h=10+6*Math.sin(perf/200+i);cx.fillStyle=`hsla(${(perf/20+i*60)%360} 90% 70% / .8)`;cx.beginPath();cx.arc(x+Math.cos(a)*14,y-h-Math.sin(a)*4,3,0,7);cx.fill()}
-   cx.fillStyle='#fff';rr(x-3,y-22,6,22,2);cx.fill()}},
- station({cx,rr,perf,label},o){const x=o.x,[nm,c,wc]=SHOPS[Math.round((x-55)/80)]||SHOPS[0];
-  cx.fillStyle='#0003';rr(x-30,72,60,54,6);cx.fill();
-  cx.fillStyle='#f7f7fb';rr(x-30,66,60,54,6);cx.fill();
-  cx.fillStyle=wc;rr(x-24,84,48,28,3);cx.fill();
-  // products in the window
-  for(let i=0;i<3;i++){const px=x-15+i*15,b=Math.sin(perf/400+i+x)*1.5;cx.fillStyle=i%2?c:'#fff';rr(px-5,96+b,10,12,2);cx.fill()}
-  cx.fillStyle='#ffffff70';cx.beginPath();cx.moveTo(x-20,84);cx.lineTo(x-10,84);cx.lineTo(x-22,112);cx.lineTo(x-24,112);cx.fill();
-  // striped awning
-  for(let i=0;i<6;i++){cx.fillStyle=i%2?'#fff':c;cx.beginPath();cx.moveTo(x-30+i*10,66);cx.lineTo(x-20+i*10,66);cx.lineTo(x-20+i*10,76);cx.arc(x-25+i*10,76,5,0,Math.PI);cx.fill()}
-  cx.fillStyle=c;rr(x-30,112,60,8,3);cx.fill();label(nm,x,119,nm.length>6?6.5:8,'#fff')},
- dock({cx,rr}){
-  cx.fillStyle='#0003';rr(36,344,200,38,8);cx.fill();cx.fillStyle='#fff';rr(36,336,200,38,8);cx.fill();cx.fillStyle='#ff3d7f';rr(36,358,200,16,8);cx.fill();
-  cx.fillStyle='#5b3fc4';cx.fillRect(36,354,200,4);
-  cx.fillStyle='#e8e4f5';rr(55,310,32,14,4);cx.fill();
-  cx.fillStyle='#2a2d3a';rr(166,326,28,18,4);cx.fill();cx.fillStyle='#7fe0a4';rr(170,329,20,7,2);cx.fill()},
- customer({guy,cx,rr},c){guy(c.x,c.y,c.col,{t:c.v<.5?'hair':'cap',c:c.v<.25?'#3a2a1a':c.v<.5?'#c9852e':'#ff3d7f'},c.got,c.face||1,1);
-  if(c.out){const s=c.x+(c.face>0?-12:12);cx.fillStyle=c.v<.5?'#ff5c9a':'#2f8cff';rr(s-5,c.y-20,10,12,2);cx.fill();cx.strokeStyle='#333';cx.lineWidth=1.2;cx.beginPath();cx.arc(s,c.y-20,3,Math.PI,0);cx.stroke()}},
- vehicle({cx,rr},c){cx.fillStyle='#0003';rr(333,c.y-22,26,48,8);cx.fill();cx.fillStyle=c.col;rr(332,c.y-26,26,48,8);cx.fill();cx.fillStyle='#bfe3ff';rr(335,c.y-20,20,10,3);cx.fill();rr(335,c.y+8,20,8,3);cx.fill();
-  cx.fillStyle='#fff6';rr(335,c.y-4,20,8,3);cx.fill()}
-};
-</script>
+<div class="top"><button class="back" id="bk" aria-label="Voltar à Central de Jogos" hidden><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+ <div class="ttl"><h1>Mega Shopping</h1><small id="sub"></small></div>
+ <div class="cash" id="cash"><i class="bill"></i><span id="mo">0</span></div>
+ <button id="upb">Lojas<b id="dot" hidden></b></button></div>
+<div class="bar"><div id="barf"></div><span id="barl"></span></div>
+<div class="stage"><canvas id="c" aria-label="Prédio do shopping em corte. Arraste para cima e para baixo; toque numa loja para coletar o caixa."></canvas><button class="ic" id="snd" aria-label="Ligar ou desligar som"></button><div class="toast" id="to"></div><div class="hint" id="hi">Toque nas lojas para coletar · arraste para ver os andares</div></div>
+<div class="dock"><div class="selp" id="selp"></div><div class="glob"><button id="camp"></button><button id="flb"></button></div></div>
+<div class="sheet" id="bsh"><div class="panel" role="dialog" aria-labelledby="bh"><h2 id="bh">Construir loja</h2><p>Lojas vizinhas que combinam rendem +50% cada. Lojas novas aparecem quando o shopping cresce.</p><div id="bl"></div><button class="wide gray" id="bcl">Cancelar</button></div></div>
+<div class="sheet" id="sh"><div class="panel" role="dialog" aria-labelledby="ph"><h2 id="ph">Suas lojas</h2><p id="pp"></p><div id="ul"></div><button class="wide gray" id="cl">Voltar ao jogo</button></div></div>
+<div class="sheet mid" id="off"><div class="panel" role="dialog" aria-labelledby="oh"><h2 id="oh">Bem-vindo de volta!</h2><p id="ot"></p><div class="big" id="ov"></div><button class="wide" id="ob">Coletar</button></div></div>
 <script src="cloud.js"></script>
-<script src="engine.js"></script>
+<script>
+{
+const KEY='mega-shopping-v2',$=id=>document.getElementById(id);
+// store types: id, emoji, name, income per second at level 1, build cost, colour
+const TY=[['moda','👗','Moda',1,10,'#ff5c9a'],['tenis','👟','Tênis',4,60,'#2f8cff'],['cafe','☕','Café',12,320,'#9a6240'],['brinq','🧸','Brinquedos',36,1700,'#ffb020'],
+ ['tech','📱','Tech',110,9000,'#3a3f55'],['joia','💎','Joalheria',340,50000,'#7a4fd8'],['cine','🎬','Cinema',1050,280000,'#c8102e'],['acad','🏋️','Academia',3300,1.6e6,'#2e9e5b'],
+ ['spa','💆','Spa',10500,9e6,'#2bb5b0'],['games','🎮','Games',33000,5.5e7,'#1f1f2e']].map(([id,e,n,inc,cost,col],i)=>({id,i,e,n,inc,cost,col}));
+const T=Object.fromEntries(TY.map(t=>[t.id,t]));
+// neighbours that sell more together
+const COMBOS=[['moda','tenis'],['cafe','cine'],['brinq','games'],['joia','moda'],['acad','spa'],['tech','games'],['cafe','brinq'],['tenis','acad'],['joia','spa'],['tech','cine']];
+const combo=(a,b)=>a&&b&&COMBOS.some(([x,y])=>(x===a.t&&y===b.t)||(x===b.t&&y===a.t));
+const FLC=[0,400,15000,6e5,2.5e7,1e9,4.5e10,2e12],MAXF=FLC.length,FLN=['Térreo','1º andar','2º andar','3º andar','4º andar','5º andar','6º andar','7º andar'];
+const typesOpen=()=>Math.min(TY.length,Math.floor(2+S.fl*1.25));
+
+// ---------- save (the hub relays to the cloud db; never pushed before the first read answers) ----------
+let S={money:15,fl:1,sl:[{t:'moda',lv:1,reg:0,mgr:0},null,null,null],mute:0,last:0,v:1,camp:0,earned:0};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S={...S,...s}}catch(e){}
+const fix=()=>{while(S.sl.length<S.fl*4)S.sl.push(null);S.idx=S.fl-1};fix();
+const inHub=window.parent!==window,remote={ok:false,last:''};
+function push(){const s=JSON.stringify(S);if(!remote.ok||s===remote.last)return;remote.last=s;if(inHub)parent.postMessage({t:'save',k:KEY,s},'*');else window.Cloud&&Cloud.put(KEY,s)}
+const save=now=>{S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(now)push()};
+let welcomed=0;
+function adopt(s){if(s)try{const r=JSON.parse(s);if((r.last||0)>=(S.last||0)){S={...S,...r};fix();dock()}}catch(e){}remote.ok=true;if(!welcomed)welcome();push()}
+
+function fmt(n){if(n<1000)return String(Math.floor(n));const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return (n<100?n.toFixed(1).replace(/\.0$/,''):Math.floor(n))+u[i]}
+
+// ---------- sound ----------
+let ac=null;
+function audio(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f,d=.08,type='square',v=.04,f2){if(S.mute||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+const seq=(fs,gap=.07)=>fs.forEach((f,i)=>setTimeout(()=>tone(f,.14,'triangle',.07),i*gap*1000));
+const SFX={cash:()=>seq([988,1319],.05),up:()=>tone(440,.16,'triangle',.07,880),build:()=>seq([523,659,784,1047]),no:()=>tone(160,.1,'square',.04),vip:()=>seq([784,988,1319,1568],.05),thief:()=>tone(200,.2,'sawtooth',.04,120)};
+const SPK='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const MUTE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const paintSnd=()=>$('snd').innerHTML=S.mute?MUTE:SPK;paintSnd();$('snd').onclick=()=>{S.mute^=1;paintSnd();audio();save(1)};
+
+// ---------- economy ----------
+let bf=0,bfT=120,thiefT=80,sel=-1,fx=[],walkers=[],spawnT=0,cars=[{x:40,c:'#ff5c9a'},{x:220,c:'#2f8cff'}];
+const nb=i=>{const j=i%4,r=[];if(j>0)r.push(i-1);if(j<3)r.push(i+1);return r.map(k=>S.sl[k])};
+const combos=i=>nb(i).filter(o=>combo(S.sl[i],o)).length;
+const mul=()=>(bf>0?3:1)*(S.camp>Date.now()?2:1);
+const inc=i=>{const s=S.sl[i];if(!s)return 0;const t=T[s.t];return t.inc*s.lv*2**Math.floor(s.lv/10)*(1+.5*combos(i))*mul()};
+const total=()=>S.sl.reduce((a,_,i)=>a+inc(i),0);
+const upCost=s=>Math.ceil(T[s.t].cost*.6*1.13**s.lv);
+const mgrCost=s=>Math.ceil(T[s.t].cost*6);
+const cap=i=>inc(i)/mul()*45;
+const campCost=()=>Math.max(30,Math.ceil(total()/mul()*60));
+function earn(v){S.money+=v;S.earned=(S.earned||0)+v}
+function collect(i,quiet){const s=S.sl[i];if(!s||s.reg<1)return 0;const v=s.reg;s.reg=0;earn(v);if(!quiet){const r=slotR(i);float(r.x+r.w/2,r.y,'+'+fmt(v),'#ffe066');coins(r.x+r.w/2,r.y+20);SFX.cash();bump()}return v}
+function step(dt){
+ for(let i=0;i<S.sl.length;i++){const s=S.sl[i];if(!s)continue;const v=inc(i)*dt;if(s.mgr)earn(v);else s.reg=Math.min(cap(i)*mul(),s.reg+v)}
+ if(bf>0){if((bf-=dt)<=0)toast('Fim da Black Friday')}else if(S.sl.filter(Boolean).length>=3&&(bfT-=dt)<0){bf=30;bfT=150+Math.random()*120;toast('BLACK FRIDAY! Renda 3x por 30s');SFX.build();shake=.3}
+ // visitors walk the corridors and pop into stores
+ const stores=S.sl.filter(Boolean).length;
+ if((spawnT-=dt)<0){spawnT=Math.max(.35,2.2-stores*.12)/(bf>0?2.5:1)/(S.camp>Date.now()?1.6:1);const f=Math.floor(Math.random()*S.fl),d=Math.random()<.5?1:-1;
+  walkers.push({f,x:d>0?-10:W+10,d,sp:30+Math.random()*25,col:`hsl(${Math.random()*360|0} 60% 55%)`,hair:Math.random()<.5?'#3a2a1a':'#c9852e',st:'w',vip:Math.random()<.035,bag:0})}
+ if(S.fl>=2&&(thiefT-=dt)<0){thiefT=70+Math.random()*60;const f=Math.floor(Math.random()*S.fl);walkers.push({f,x:-10,d:1,sp:70,thief:1,st:'w'});toast('Ladrão no '+FLN[f]+'! Toque nele');SFX.thief()}
+ for(const w of walkers){if(w.st==='in'){if((w.t-=dt)<0){w.st='w';w.bag=1}continue}
+  w.x+=w.d*w.sp*dt;if(!w.thief&&!w.bag){for(let j=0;j<4;j++){const i=w.f*4+j,dx=slotX(j)+38;if(S.sl[i]&&Math.abs(w.x-dx)<1.2&&Math.random()<.5){w.st='in';w.t=1+Math.random()*1.5;w.x=dx;w.i=i}}}
+  if(w.x<-20||w.x>W+20){w.gone=1;if(w.thief){const v=Math.max(10,total()/mul()*15);S.money=Math.max(0,S.money-v);toast('O ladrão levou '+fmt(v))}}}
+ walkers=walkers.filter(w=>!w.gone);
+ for(const c of cars){c.x+=40*dt;if(c.x>W+40){c.x=-40;c.c=`hsl(${Math.random()*360|0} 60% 50%)`}}
+ for(const f of fx){f.t-=dt;if(f.vy!==undefined){f.y+=f.vy*dt;if(f.g)f.vy+=380*dt}if(f.vx!==undefined)f.x+=f.vx*dt}fx=fx.filter(f=>f.t>0);
+ shake=Math.max(0,shake-dt)}
+
+// ---------- layout: the building in section, floors stacked from the ground up ----------
+const cv=$('c'),cx=cv.getContext('2d'),W=360,ROOF=120,FH=150,GR=170;let vh=600,sc=1,dpr=1,cam=null,shake=0;
+const rows=()=>S.fl+(S.fl<MAXF?1:0),WH=()=>ROOF+rows()*FH+GR;
+const floorY=f=>ROOF+(rows()-1-f)*FH,slotX=j=>20+j*82;
+const slotR=i=>({x:slotX(i%4),y:floorY(Math.floor(i/4))+12,w:76,h:86});
+function resize(){const r=cv.getBoundingClientRect();if(!r.width)return;dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;sc=r.width/W;vh=r.height/sc;clampCam()}
+const clampCam=()=>{const mx=Math.max(0,WH()-vh);if(cam===null)cam=mx;cam=Math.min(mx,Math.max(0,cam))};
+new ResizeObserver(resize).observe(cv);resize();
+
+// ---------- input: drag scrolls, tap acts ----------
+let pd=null;
+cv.addEventListener('pointerdown',e=>{audio();$('hi').style.opacity=0;pd={y:e.clientY,x:e.clientX,c:cam,m:0};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!pd)return;const dy=e.clientY-pd.y;if(Math.abs(dy)>8)pd.m=1;if(pd.m){cam=pd.c-dy/sc;clampCam()}});
+cv.addEventListener('pointerup',e=>{if(pd&&!pd.m){const r=cv.getBoundingClientRect();tap((e.clientX-r.left)/sc,(e.clientY-r.top)/sc+cam)}pd=null});
+function tap(x,y){$('hi').style.opacity=0;
+ for(const w of walkers){if(!(w.vip||w.thief)||w.st==='in')continue;const wy=floorY(w.f)+132;if(Math.hypot(x-w.x,y-(wy-14))<26){w.gone=1;
+  const v=Math.max(20,total()/mul()*(w.thief?25:20));earn(v);float(w.x,wy-40,(w.thief?'Pego! +':'VIP +')+fmt(v),w.thief?'#9cf59f':'#ffd447');burst(w.x,wy-20,30);SFX.vip();bump();if(w.thief)toast('Ladrão pego!');return}}
+ for(let i=0;i<S.sl.length;i++){const r=slotR(i);if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h+40){if(S.sl[i]){collect(i);sel=i;dock()}else openBuild(i);return}}
+ if(S.fl<MAXF&&y>=floorY(S.fl)&&y<floorY(S.fl)+FH)buyFloor()}
+function buyFloor(){if(S.fl>=MAXF)return;const c=FLC[S.fl];if(S.money<c){toast('Novo andar custa '+fmt(c));SFX.no();return}
+ S.money-=c;S.fl++;fix();SFX.build();shake=.35;toast(FLN[S.fl-1]+' construído!'+(typesOpen()>Math.floor(2+(S.fl-1)*1.25)?' Nova loja: '+TY[typesOpen()-1].n+' '+TY[typesOpen()-1].e:''));burst(W/2,floorY(S.fl-1)+70,60);clampCam();cam=Math.max(0,floorY(S.fl-1)-40);clampCam();save(1);dock()}
+
+// ---------- drawing ----------
+const rr=(x,y,w,h,r)=>{cx.beginPath();cx.roundRect(x,y,w,h,r)};
+function label(s,x,y,sz,col,wt=900){cx.font=`${wt} ${sz}px Nunito,sans-serif`;cx.textAlign='center';cx.lineJoin='round';cx.lineWidth=4;cx.strokeStyle='#000a';cx.strokeText(s,x,y);cx.fillStyle=col||'#fff';cx.fillText(s,x,y)}
+function emo(e,x,y,sz){cx.font=`${sz}px "Apple Color Emoji","Noto Color Emoji",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(e,x,y);cx.textBaseline='alphabetic'}
+function float(x,y,s,col){fx.push({txt:s,x,y,vy:-30,t:1.2,col})}
+function burst(x,y,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=60+Math.random()*150;fx.push({g:1,x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-100,t:1+Math.random()*.5,c:['#ff3d7f','#ffd447','#5b3fc4','#fff','#2f8cff'][i%5]})}}
+function coins(x,y){for(let i=0;i<8;i++)fx.push({coin:1,g:1,x,y,vx:(Math.random()-.5)*120,vy:-150-Math.random()*80,t:.8})}
+function bump(){const c=$('cash');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
+function person(x,y,col,hair,bag,walk,perf){const l=walk?Math.sin(perf/80+x)*3:0;cx.fillStyle='#0003';cx.beginPath();cx.ellipse(x,y+1,8,3,0,0,7);cx.fill();
+ cx.fillStyle='#2f3340';cx.fillRect(x-5,y-10+l,4,10-l);cx.fillRect(x+1,y-10-l,4,10+l);cx.fillStyle=col;rr(x-7,y-24,14,15,4);cx.fill();
+ cx.fillStyle='#f2c9a0';cx.beginPath();cx.arc(x,y-30,7,0,7);cx.fill();cx.fillStyle=hair;cx.beginPath();cx.arc(x,y-32,7.2,Math.PI*1.05,-.05);cx.fill();
+ if(bag){cx.fillStyle=bag;rr(x+6,y-18,8,10,2);cx.fill();cx.strokeStyle='#333';cx.lineWidth=1.2;cx.beginPath();cx.arc(x+10,y-18,3,Math.PI,0);cx.stroke()}}
+function draw(perf){
+ cx.setTransform(dpr*sc,0,0,dpr*sc,0,0);cx.translate(shake?(Math.random()-.5)*6:0,-cam);
+ const wh=WH();
+ // sky and roof sign
+ const g=cx.createLinearGradient(0,0,0,ROOF);g.addColorStop(0,'#6fb8f0');g.addColorStop(1,'#cfeaff');cx.fillStyle=g;cx.fillRect(0,0,W,ROOF);
+ cx.fillStyle='#fff';for(const[x0,y0]of[[60,30],[230,50]]){const o=(perf/80+x0)%(W+80)-40;cx.globalAlpha=.9;cx.beginPath();cx.ellipse(o,y0,22,8,0,0,7);cx.fill();cx.beginPath();cx.ellipse(o+14,y0-5,14,7,0,0,7);cx.fill();cx.globalAlpha=1}
+ if(S.camp>Date.now()){const bx=(perf/30)%(W+160)-80;cx.fillStyle='#ff3d7f';cx.beginPath();cx.ellipse(bx,36,40,14,0,0,7);cx.fill();label('PROMOÇÃO!',bx,41,11)}
+ cx.fillStyle='#3d2a8c';rr(14,ROOF-34,W-28,34,6);cx.fill();cx.fillStyle='#fff';rr(90,ROOF-30,180,26,8);cx.fill();label('MEGA SHOPPING',180,ROOF-11,16,'#ff3d7f');
+ // floors
+ for(let f=0;f<rows();f++){const y=floorY(f);
+  if(f>=S.fl){cx.fillStyle='#d9d4e8';cx.fillRect(10,y,W-20,FH);cx.strokeStyle='#ffcf2e';cx.lineWidth=3;cx.setLineDash([10,8]);cx.strokeRect(16,y+6,W-32,FH-12);cx.setLineDash([]);
+   for(let x=16;x<W-16;x+=40){cx.fillStyle='#ffcf2e';cx.fillRect(x,y+FH-14,20,8)}
+   const c=FLC[f],ok=S.money>=c;label('Novo andar',W/2,y+58,20,ok?'#fff':'#eee');label(fmt(c),W/2,y+88,22,ok?'#7fe0a4':'#ffb4a8');if(ok){cx.strokeStyle='#fff';cx.lineWidth=2.5;cx.globalAlpha=.5+.5*Math.sin(perf/150);rr(W/2-70,y+30,140,70,12);cx.stroke();cx.globalAlpha=1}continue}
+  cx.fillStyle=f%2?'#efe9f8':'#f6f1fb';cx.fillRect(10,y,W-20,FH);cx.fillStyle='#d8cfee';cx.fillRect(10,y+100,W-20,50);
+  cx.fillStyle='#ffffff60';for(let x=14;x<W-10;x+=30)cx.fillRect(x,y+104,1.5,44);
+  cx.fillStyle='#3d2a8c';cx.fillRect(4,y+FH-4,W-8,6);cx.fillRect(4,y,6,FH);cx.fillRect(W-10,y,6,FH);
+  label(f?f+'º':'T',22,y+142,11,'#fff');
+  for(let j=0;j<4;j++){const i=f*4+j,r=slotR(i),s=S.sl[i];
+   if(!s){cx.strokeStyle='#a99bd1';cx.lineWidth=2;cx.setLineDash([6,5]);rr(r.x+2,r.y+2,r.w-4,r.h-4,8);cx.stroke();cx.setLineDash([]);label('+',r.x+r.w/2,r.y+48,30,'#a99bd1');cx.font='800 11px Nunito,sans-serif';cx.fillStyle='#8b7cb8';cx.textAlign='center';cx.fillText('Construir',r.x+r.w/2,r.y+70);continue}
+   const t=T[s.t];cx.fillStyle='#0002';rr(r.x,r.y+4,r.w,r.h,8);cx.fill();cx.fillStyle='#fff';rr(r.x,r.y,r.w,r.h,8);cx.fill();
+   cx.fillStyle=t.col;rr(r.x,r.y,r.w,18,[8,8,0,0]);cx.fill();label(t.n.toUpperCase(),r.x+r.w/2,r.y+13,t.n.length>8?8:10,'#fff',900);
+   for(let k=0;k<5;k++){cx.fillStyle=k%2?'#fff':t.col;cx.beginPath();cx.moveTo(r.x+k*15.2,r.y+18);cx.lineTo(r.x+(k+1)*15.2,r.y+18);cx.lineTo(r.x+(k+1)*15.2,r.y+24);cx.arc(r.x+k*15.2+7.6,r.y+24,7.6,0,Math.PI);cx.fill()}
+   cx.fillStyle=t.col+'33';rr(r.x+6,r.y+30,r.w-12,40,4);cx.fill();emo(t.e,r.x+r.w/2,r.y+50+Math.sin(perf/500+i)*1.5,26);
+   cx.fillStyle='#ffffff80';cx.beginPath();cx.moveTo(r.x+10,r.y+30);cx.lineTo(r.x+20,r.y+30);cx.lineTo(r.x+8,r.y+70);cx.lineTo(r.x+6,r.y+70);cx.fill();
+   cx.fillStyle='#4a3f6b';rr(r.x+r.w/2-12,r.y+72,24,14,[3,3,0,0]);cx.fill();
+   cx.fillStyle=t.col;cx.beginPath();cx.arc(r.x+10,r.y+80,9,0,7);cx.fill();label(String(s.lv),r.x+10,r.y+84,10,'#fff');
+   if(s.mgr)emo('👔',r.x+r.w-10,r.y+80,13);
+   if(i===sel){cx.strokeStyle='#ffd447';cx.lineWidth=3;cx.globalAlpha=.6+.4*Math.sin(perf/150);rr(r.x-2,r.y-2,r.w+4,r.h+4,10);cx.stroke();cx.globalAlpha=1}
+   if(!s.mgr&&s.reg>=1){const full=s.reg>=cap(i)*mul()*.99,by=r.y-6+Math.sin(perf/200+i)*2;cx.fillStyle=full?'#ff3b30':'#fff';rr(r.x+8,by-12,r.w-16,18,9);cx.fill();cx.font='900 11px Nunito,sans-serif';cx.textAlign='center';cx.fillStyle=full?'#fff':'#2e7d32';cx.fillText((full?'CHEIO ':'$ ')+fmt(s.reg),r.x+r.w/2,by+1)}
+   if(j<3&&combo(s,S.sl[i+1]))emo('💞',r.x+r.w+3,r.y+52,13)}
+  for(const w of walkers)if(w.f===f&&w.st!=='in'){const wy=y+132;
+   if(w.thief){person(w.x,wy,'#2b2b33','#111',0,1,perf);cx.fillStyle='#111';rr(w.x-7,wy-33,14,4,2);cx.fill();label('!',w.x,wy-44+Math.sin(perf/90)*2,18,'#ff5a4a')}
+   else{person(w.x,wy,w.vip?'#f5c518':w.col,w.hair,w.bag?(w.vip?'#ffd447':'#ff5c9a'):0,1,perf);if(w.vip)emo('👑',w.x,wy-44+Math.sin(perf/200)*2,14)}}}
+ // ground: entrance, plaza and parking
+ const gy=ROOF+rows()*FH;cx.fillStyle='#bfb6d6';cx.fillRect(0,gy,W,GR);cx.fillStyle='#8a80a8';cx.fillRect(0,gy,W,8);
+ cx.fillStyle='#3d2a8c';rr(130,gy+8,100,14,4);cx.fill();cx.fillStyle='#9fd8ff';cx.fillRect(140,gy+22,80,40);cx.fillStyle='#3d2a8c';cx.fillRect(178,gy+22,4,40);label('ENTRADA',180,gy+19,9,'#fff');
+ cx.fillStyle='#4a4d57';cx.fillRect(0,gy+70,W,70);cx.fillStyle='#fff';for(let x=0;x<W;x+=40)cx.fillRect(x+10,gy+104,20,3);
+ for(const c of cars){cx.fillStyle='#0003';rr(c.x-22,gy+86,44,22,6);cx.fill();cx.fillStyle=c.c;rr(c.x-22,gy+82,44,22,6);cx.fill();cx.fillStyle='#bfe3ff';rr(c.x-2,gy+85,14,16,3);cx.fill()}
+ emo('🌳',40,gy+40,30);emo('🌳',320,gy+40,30);emo('🅿️',W/2,gy+155,18);
+ for(const f of fx){if(f.txt){cx.globalAlpha=Math.min(1,f.t*2);label(f.txt,f.x,f.y,15,f.col);cx.globalAlpha=1}
+  else if(f.coin){cx.fillStyle='#ffcf4a';cx.beginPath();cx.arc(f.x,f.y,4,0,7);cx.fill()}
+  else{cx.globalAlpha=Math.min(1,f.t*2);cx.fillStyle=f.c;cx.fillRect(f.x-2,f.y-2,4,4);cx.globalAlpha=1}}
+ if(bf>0){cx.setTransform(dpr*sc,0,0,dpr*sc,0,0);cx.fillStyle='#111d';cx.fillRect(0,vh-34,W,34);label(`BLACK FRIDAY · 3x · ${Math.ceil(bf)}s`,W/2,vh-11,16,'#ffd447')}}
+
+// ---------- UI ----------
+let tt=0;function toast(s){const t=$('to');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function dock(){const s=S.sl[sel],p=$('selp');
+ if(!s){sel=-1;if(p._h!=='-'){p._h='-';p.innerHTML='<span class="hintp">Toque numa loja para coletar o caixa e melhorar</span>'}}
+ else{const t=T[s.t],c=upCost(s),m=mgrCost(s),k=combos(sel),nx=10-s.lv%10;
+  const h=`<!--${sel}--><div><b>${t.e} ${t.n} · nível ${s.lv}</b><span>+${fmt(inc(sel))}/s${k?` · combo +${k*50}%`:''} · 2x em ${nx} níveis</span></div>
+  <button id="sup" ${S.money<c?'disabled':''}>Melhorar<br>${fmt(c)}</button>${s.mgr?'<button disabled>👔<br>Gerente</button>':`<button id="smg" ${S.money<m?'disabled':''}>👔 Gerente<br>${fmt(m)}</button>`}`;
+  // only rebuild when something changed, so a tap is never lost to a re-render
+  if(h!==p._h){p._h=h;p.innerHTML=h;
+  $('sup').onclick=()=>{if(S.money<c)return;S.money-=c;s.lv++;SFX.up();if(s.lv%10===0){toast(`${t.n} nível ${s.lv}: renda 2x!`);const r=slotR(sel);burst(r.x+r.w/2,r.y+40,40)}save();dock()};
+  if($('smg'))$('smg').onclick=()=>{if(S.money<m)return;S.money-=m;s.mgr=1;collect(sel,1);SFX.build();toast('Gerente contratado: coleta sozinho');save(1);dock()}}}
+ const cc=campCost(),on=S.camp>Date.now(),set=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};set($('camp'),on?`📣 Campanha ativa<br>${Math.ceil((S.camp-Date.now())/1000)}s`:`📣 Campanha 2x<br>${fmt(cc)}`);$('camp').disabled=on||S.money<cc;
+ set($('flb'),S.fl>=MAXF?'🏢 Prédio completo':`🏗️ Novo andar<br>${fmt(FLC[S.fl])}`);$('flb').disabled=S.fl>=MAXF||S.money<FLC[S.fl]}
+$('camp').onclick=()=>{const c=campCost();if(S.money<c||S.camp>Date.now())return;S.money-=c;S.camp=Date.now()+120000;toast('Campanha no ar! Renda 2x por 2 min');SFX.build();save(1);dock()};
+$('flb').onclick=buyFloor;
+function openBuild(i){const n=typesOpen();$('bl').innerHTML=TY.map((t,k)=>{const nbs=[i%4>0?S.sl[i-1]:null,i%4<3?S.sl[i+1]:null].filter(o=>o&&combo({t:t.id},o));
+ return k>=n?`<div class="row"><div><b><i>🔒</i>${t.n}</b><span>Libera com mais andares</span></div><button disabled>${fmt(t.cost)}</button></div>`
+ :`<div class="row"><div><b><i>${t.e}</i>${t.n}</b><span>+${fmt(t.inc*mul())}/s${nbs.length?` · combina aqui! +${nbs.length*50}%`:` · combina com ${COMBOS.filter(c=>c.includes(t.id)).map(c=>T[c[0]===t.id?c[1]:c[0]].e).join(' ')}`}</span></div><button data-t="${t.id}" ${S.money<t.cost?'disabled':''}>${fmt(t.cost)}</button></div>`}).join('');
+ $('bl').onclick=e=>{const b=e.target.closest('button[data-t]');if(!b||b.disabled)return;const t=T[b.dataset.t];if(S.money<t.cost)return;S.money-=t.cost;S.sl[i]={t:t.id,lv:1,reg:0,mgr:0};sel=i;
+  $('bsh').classList.remove('on');SFX.build();const r=slotR(i);burst(r.x+r.w/2,r.y+40,40);toast(`${t.e} ${t.n} inaugurada!`+(combos(i)?' Combo! 💞':''));save(1);dock()};
+ $('bsh').classList.add('on')}
+$('bcl').onclick=()=>$('bsh').classList.remove('on');
+function renderList(){const L=S.sl.map((s,i)=>s?i:-1).filter(i=>i>=0);$('pp').textContent=`${L.length} lojas · ${L.filter(i=>S.sl[i].mgr).length} com gerente · renda total +${fmt(total())}/s`;
+ $('ul').innerHTML=L.map(i=>{const s=S.sl[i],t=T[s.t],c=upCost(s);return `<div class="row"><div><b><i>${t.e}</i>${t.n} · nível ${s.lv}${s.mgr?' 👔':''}</b><span>${FLN[Math.floor(i/4)]} · +${fmt(inc(i))}/s${combos(i)?' · 💞':''}</span></div><button data-u="${i}" ${S.money<c?'disabled':''}>${fmt(c)}</button></div>`}).join('')}
+$('upb').onclick=()=>{audio();renderList();$('sh').classList.add('on')};
+$('ul').onclick=e=>{const b=e.target.closest('button[data-u]');if(!b||b.disabled)return;const s=S.sl[+b.dataset.u],c=upCost(s);if(S.money<c)return;S.money-=c;s.lv++;SFX.up();renderList();save()};
+$('cl').onclick=()=>$('sh').classList.remove('on');
+for(const id of['sh','bsh'])$(id).onclick=e=>{if(e.target.id===id)$(id).classList.remove('on')};
+addEventListener('keydown',e=>{if(e.key==='Escape')for(const id of['sh','bsh','off'])$(id).classList.remove('on')});
+function hud(){$('mo').textContent=fmt(S.money);const t=total();$('sub').textContent=`${S.fl} ${S.fl>1?'andares':'andar'} · +${fmt(t)}/s`+(bf>0?' · BLACK FRIDAY':S.camp>Date.now()?' · campanha':'');
+ const nx=S.fl<MAXF?FLC[S.fl]:0;$('barf').style.width=(nx?Math.min(100,S.money/nx*100):100)+'%';$('barl').textContent=nx?`Próximo andar: ${fmt(S.money)} / ${fmt(nx)}`:'Prédio completo!';
+ $('dot').hidden=!S.sl.some(s=>s&&S.money>=upCost(s))}
+
+// ---------- offline: stores with a manager keep earning, the others fill their register, up to 2h ----------
+function welcome(){welcomed=1;const away=Math.min(7200,(Date.now()-(S.last||Date.now()))/1000);if(away<60)return;
+ let g=0;S.sl.forEach((s,i)=>{if(!s)return;const v=inc(i)/mul()*away;if(s.mgr)g+=v;else s.reg=Math.min(cap(i),s.reg+v)});
+ if(g<1&&!S.sl.some(s=>s&&s.reg>=1))return;earn(g);$('ot').textContent=`Você ficou fora ${Math.round(away/60)} min.`+(g?' Os gerentes faturaram:':' Os caixas das lojas encheram, vá coletar!');$('ov').textContent=g?'+'+fmt(g):'💰';$('off').classList.add('on')}
+$('ob').onclick=()=>{$('off').classList.remove('on');bump();SFX.cash()};
+
+// ---------- start ----------
+dock();hud();
+if(inHub){$('bk').hidden=false;$('bk').onclick=()=>{save(1);parent.postMessage({t:'close'},'*')};
+ addEventListener('message',e=>{const m=e.data;if(e.source===parent&&m&&m.t==='state'&&m.k===KEY&&m.ok)adopt(m.s)});parent.postMessage({t:'load',k:KEY},'*')}
+else{if(S.last)welcome();if(window.Cloud)Cloud.load(KEY).then(r=>r.ok&&adopt(r.s))}
+let lt=performance.now(),ut=0,st=0;
+function frame(now){const dt=Math.min(.1,(now-lt)/1000);lt=now;step(dt);draw(now);if((ut+=dt)>.3){ut=0;hud();dock()}if((st+=dt)>9){st=0;save(1)}requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+addEventListener('pagehide',()=>save(1));document.addEventListener('visibilitychange',()=>{if(document.hidden)save(1)});
+console.assert(fmt(1500)==='1.5K'&&combo({t:'moda'},{t:'tenis'})&&!combo({t:'moda'},{t:'cafe'}),'shopping self-check');
+}
+</script>
 </body>
 </html>
