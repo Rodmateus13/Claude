@@ -4,68 +4,229 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Forno Infinito</title>
-<meta name="claude:search" content="Jogo idle de pizzaria em que você anda pelo salão, tira pizzas dos fornos, abastece o balcão e recolhe o dinheiro dos clientes. Gaste nos quadrados de desbloqueio para abrir fornos, contratar ajudantes, caixa e drive-thru, e depois abra filiais cada vez mais lucrativas. Tem som, seta guia e ganhos enquanto você está fora.">
+<meta name="claude:search" content="Jogo de pizzaria em que você monta cada pizza com os ingredientes do pedido, assa no forno e tira no ponto certo antes de queimar. Atenda clientes com paciência limitada, faça sequências perfeitas, ganhe fama, libere sabores e contrate pizzaiolo e forneiro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="engine.css">
 <style>
-/* VOICE: brincalhão, quente, cheiro de forno
-   IDEA: o salão de uma pizzaria de bairro visto de cima
-   PICTURE: o próprio salão em canvas, fornos acesos, fila de clientes, moedas voando
-   COLOUR and TYPE: verde manjericão dominante, vermelho tomate de destaque, amarelo queijo; Baloo 2
-   LAYOUT: barra fina no topo com progresso, salão ocupando o resto, painéis subindo de baixo */
-:root{color-scheme:light dark;--bg:light-dark(#1f6b45,#0f3a25);--acc:#e0432f;--acc-s:#9c2515;--acc-ink:#fff;--card:light-dark(#fffaf0,#1d2a22);--cink:light-dark(#2a1d12,#f4efe4);--font:"Baloo 2",system-ui,sans-serif}
+/* VOICE: caloroso, italiano de bairro, apressado
+   IDEA: a correria da cozinha na hora do jantar
+   PICTURE: balcão com clientes e comandas, forno a lenha com brasa, pizza na tábua
+   COLOUR and TYPE: vermelho tomate dominante, creme de massa, verde manjericão; Baloo 2
+   LAYOUT: topo com dinheiro e fama, cozinha no meio, ingredientes e ações embaixo */
+:root{color-scheme:light dark;--bg:light-dark(#b8321f,#4a140c);--acc:#2e8b47;--acc-s:#1b5e2e;--acc-ink:#fff;--card:light-dark(#fff8ec,#2a1d17);--cink:light-dark(#3a2414,#f6ecdf);--font:"Baloo 2",system-ui,sans-serif}
 body{padding-top:env(safe-area-inset-top)}
+.dock{padding:6px max(3vw,10px) calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;background:#0003}
+.tops{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.tp{min-height:44px;padding:0;background:var(--card);color:var(--cink);box-shadow:0 3px #0004;font-size:22px;line-height:1}
+.tp.on{background:#ffd447;box-shadow:0 3px #b38f00}
+.tp:disabled{background:#0003;box-shadow:none;opacity:.5}
+.acts{display:grid;grid-template-columns:1fr 64px 1.3fr;gap:6px}.acts button{font-size:16px;min-height:50px;line-height:1.05}
+#mass{background:#e0a24f;box-shadow:0 4px #9a6a2a;color:#3a2414}#trash{background:#555;box-shadow:0 4px #222;font-size:22px}
+.panel h3{margin:14px 0 0;font-size:18px}
 </style>
 </head>
 <body>
-<script>
-window.GAME={
- key:'forno-infinito-v1',font:'"Baloo 2",sans-serif',money:'coin',unit:'Filial',items:'pizzas',item1:'pizza',
- biz:['Mercado Bom Preço','Escola Estrela','Hotel Mar Azul','Escritório Alfa','Estádio Municipal','Hospital Central'],vanCol:'#e0432f',
- hall:{reg2:'Caixa 2',hall:'Salão de mesas',tables:'Mesas',cleaner:'Faxineiro'},
- aria:'Salão da pizzaria. Arraste ou use as setas para andar.',hint:'Arraste para andar · siga a seta branca',
- names:['Cantina do Bairro','Esquina Central','Quiosque da Praia','Praça do Shopping','Terminal do Aeroporto','Torre Gourmet','Navio de Cruzeiro','Estação Orbital','Base Lunar','Colônia de Marte'],
- extraName:'Filial Galáctica',
- floors:[['#f3dfb8','#ead1a2'],['#dfe7ef','#cfd9e4'],['#f6e7c4','#eedcae'],['#e9e0f2','#ddd1ea'],['#e3ecdf','#d3e1cd'],['#f1d9d3','#e8c7bf'],['#d9ecef','#c6e0e5'],['#d8dbe6','#c6cbda'],['#e4e4e4','#d2d2d2'],['#f0d6c2','#e6c2a8']],
- ups:{spd:'Tênis de corrida',cap:'Braços fortes',oven:'Forno a lenha',price:'Receita secreta',pat:'Clientes famintos',obatch:'Forno de pedra',ocap:'Estufa grande',hspd:'Equipe treinada',hcap:'Bandejas grandes'},
- price:5,prodT:3,upBase:40,qMax:[5,7],qY:398,qGap:34,cSpeed:90,bub:[34,-24],happy:'♥',
- stackStep:3.2,stackMax:22,stY:150,dockY:340,barCol:'#ff9b2f',
- dockName:'Balcão',regName:'Caixa',laneName:'Drive',laneLabelY:494,
- lane:{max:4,gap:58,want:3,bx:310,by:-36},
- player:{shirt:'#1f8a70',hat:{t:'chef'}},staff:{shirt:'#e07b1f',hat:{t:'cap',c:'#e07b1f'}},helperHat:'cap',
- confetti:['#e0432f','#ffcf4a','#2e8b47','#fff'],
- unl:[{n:'Forno 2',k:'st',x:135,y:140,c:30},{n:'Ajudante',k:'helper',x:30,y:240,c:70},{n:'Caixa',k:'staff',x:250,y:290,c:120},
-  {n:'Mesas externas',k:'boost',x:70,y:470,c:200},{n:'Forno 3',k:'st',x:215,y:140,c:320},{n:'Drive-thru',k:'lane',x:290,y:400,c:500},
-  {n:'Ajudante 2',k:'helper',x:30,y:240,c:800},{n:'Forno 4',k:'st',x:295,y:140,c:1100},{n:'Decoração',k:'deco',x:90,y:600,c:1600},
-  {n:'Ajudante 3',k:'helper',x:30,y:240,c:2200},{n:'Nova filial!',k:'next',x:270,y:600,c:3500}],
- item({cx,ell},x,y,top){cx.fillStyle='#b8702a';ell(x,y+1.5,13,6);cx.fill();cx.fillStyle='#e3a24f';ell(x,y,13,6);cx.fill();
-  if(top){cx.fillStyle='#d23a26';ell(x,y,10,4.5);cx.fill();cx.fillStyle='#ffd25e';ell(x,y-.3,8.5,3.6);cx.fill();cx.fillStyle='#b5261a';for(const[a,b]of[[-4,-1],[3,-1.5],[0,1.5],[5,1]]){ell(x+a,y+b,1.8,1);cx.fill()}cx.fillStyle='#2e8b47';ell(x-1,y-1.8,1.4,.8);cx.fill()}},
- back({floor,cx,rr,ell,fc,F,W,H,stack,label}){
-  floor()
-  cx.fillStyle='#8c3b2a';cx.fillRect(0,0,W,64);cx.fillStyle='#a84a35';for(let x=0;x<W;x+=24)for(let y=0;y<60;y+=12)cx.fillRect(x+((y/12)%2?12:0),y,22,10);
-  cx.fillStyle='#5c2418';cx.fillRect(0,60,W,6);
-  cx.fillStyle='#fff8';rr(110,14,140,32,8);cx.fill();label('PIZZARIA',180,37,18,'#e0432f');
-  cx.fillStyle='#6b4a2b';cx.fillRect(150,H-10,60,10);
-  if(F.lane){cx.fillStyle='#3d3f45';cx.fillRect(330,0,30,H);cx.fillStyle='#f5d34a';for(let y=0;y<H;y+=40)cx.fillRect(344,y,2,20);cx.fillStyle='#7a7d86';cx.fillRect(322,430,10,60)}
-  if(F.boost)for(const[x,y]of[[50,520],[100,545]]){cx.fillStyle='#0002';ell(x,y+8,20,7);cx.fill();cx.fillStyle='#c98a4b';ell(x,y,20,12);cx.fill();cx.fillStyle='#fff';ell(x,y-1,14,8);cx.fill();cx.fillStyle='#e0432f';for(let i=-12;i<14;i+=6)cx.fillRect(x+i,y-7,3,14)}
-  if(F.deco){for(const x of[20,312]){if(F.lane&&x>300)continue;cx.fillStyle='#2e7d4a';cx.beginPath();cx.arc(x,92,12,0,7);cx.fill();cx.fillStyle='#7a4a2a';rr(x-8,100,16,14,3);cx.fill()}cx.fillStyle='#ffd25e';for(let x=10;x<W;x+=22){cx.beginPath();cx.arc(x,70,3,0,7);cx.fill()}}},
- station({cx,rr,perf},o){const x=o.x;
-  cx.fillStyle='#0003';rr(x-30,72,60,56,10);cx.fill();cx.fillStyle='#b9b3a8';rr(x-30,66,60,56,10);cx.fill();cx.fillStyle='#d4cfc6';rr(x-30,66,60,8,6);cx.fill();cx.fillStyle='#8d867b';rr(x-30,108,60,14,6);cx.fill();
-  cx.fillStyle='#2b1d16';cx.beginPath();cx.arc(x,98,18,Math.PI,0);cx.lineTo(x+18,104);cx.lineTo(x-18,104);cx.fill();
-  const g=.5+.5*Math.sin(perf/200+x);cx.fillStyle=`rgba(255,${120+g*60|0},40,.95)`;cx.beginPath();cx.arc(x,104,13,Math.PI,0);cx.fill();
-  cx.fillStyle='#ffffff30';for(let i=0;i<2;i++){const t=(perf/1200+i*.5+x)%1;cx.beginPath();cx.arc(x-6+i*12,62-t*24,4+t*5,0,7);cx.fill()}},
- dock({cx,rr}){
-  cx.fillStyle='#0003';rr(36,344,200,38,8);cx.fill();cx.fillStyle='#e0432f';rr(36,336,200,38,8);cx.fill();cx.fillStyle='#fff';rr(36,336,200,14,8);cx.fill();
-  cx.fillStyle='#fff';for(let x=46;x<230;x+=20)cx.fillRect(x,352,10,20);
-  cx.fillStyle='#ececec';rr(55,310,32,14,4);cx.fill();
-  cx.fillStyle='#444';rr(166,326,28,18,4);cx.fill();cx.fillStyle='#7fe0a4';rr(170,329,20,7,2);cx.fill()},
- customer({guy},c){guy(c.x,c.y,c.col,{t:c.v<.5?'hair':'cap',c:c.v<.25?'#3a2a1a':c.v<.5?'#c9852e':'#2b4a8b'},c.got,c.face||1,1)},
- vehicle({cx,rr},c){cx.fillStyle='#0003';rr(333,c.y-22,26,48,8);cx.fill();cx.fillStyle=c.col;rr(332,c.y-26,26,48,8);cx.fill();cx.fillStyle='#bfe3ff';rr(335,c.y-20,20,10,3);cx.fill();rr(335,c.y+8,20,8,3);cx.fill();
-  cx.fillStyle='#fff6';rr(335,c.y-4,20,8,3);cx.fill()}
-};
-</script>
+<div class="top"><button class="back" id="bk" aria-label="Voltar à Central de Jogos" hidden><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+ <div class="ttl"><h1>Forno Infinito</h1><small id="sub"></small></div>
+ <div class="cash" id="cash"><i class="coin"></i><span id="mo">0</span></div>
+ <button id="upb">Cozinha<b id="dot" hidden></b></button></div>
+<div class="bar"><div id="barf"></div><span id="barl"></span></div>
+<div class="stage"><canvas id="c" aria-label="Cozinha da pizzaria: clientes com pedidos no balcão, fornos e a tábua com a pizza que você está montando."></canvas><button class="ic" id="snd" aria-label="Ligar ou desligar som"></button><div class="toast" id="to"></div><div class="hint" id="hi">Massa → ingredientes do pedido → Forno. Tire no ponto!</div></div>
+<div class="dock"><div class="tops" id="tops"></div><div class="acts"><button id="mass">🍕 Massa</button><button id="trash" aria-label="Jogar fora a pizza da tábua">🗑️</button><button id="bake">🔥 Forno</button></div></div>
+<div class="sheet" id="sh"><div class="panel" role="dialog" aria-labelledby="ph"><h2 id="ph">Cozinha</h2><p id="pp"></p><div id="ul"></div><button class="wide gray" id="cl">Voltar ao jogo</button></div></div>
+<div class="sheet mid" id="off"><div class="panel" role="dialog" aria-labelledby="oh"><h2 id="oh">Bem-vindo de volta!</h2><p id="ot"></p><div class="big" id="ov"></div><button class="wide" id="ob">Continuar</button></div></div>
 <script src="cloud.js"></script>
-<script src="engine.js"></script>
+<script>
+{
+const KEY='forno-infinito-v2',OLD='forno-infinito-v1',$=id=>document.getElementById(id);
+const TOP=[['cal','🌭','Calabresa'],['ceb','🧅','Cebola'],['tom','🍅','Tomate'],['man','🌿','Manjericão'],['fra','🍗','Frango'],['mil','🌽','Milho'],
+ ['ovo','🥚','Ovo'],['azt','🫒','Azeitona'],['cog','🍄','Cogumelo'],['bac','🥓','Bacon'],['aba','🍍','Abacaxi'],['pim','🌶️','Pimenta']];
+const TE=Object.fromEntries(TOP.map(t=>[t[0],t[1]]));
+// name, toppings (cheese and sauce always go on the dough), price, fame level
+const REC=[['Mussarela',[],8,1],['Calabresa',['cal','ceb'],12,1],['Margherita',['tom','man'],13,2],['Frango com milho',['fra','mil'],15,3],['Portuguesa',['ovo','ceb','azt'],18,4],
+ ['Cogumelos',['cog','azt'],17,5],['Bacon',['bac','mil'],19,6],['Havaiana',['aba','bac'],21,7],['Picante',['cal','pim','ceb'],23,8],['Suprema',['cal','cog','pim','azt'],32,10]];
+const key=a=>[...a].sort().join('+');
+const RK=REC.map(r=>key(r[1]));
+// id, name, text, base cost, growth, max
+const UPS=[['oven','Forno a lenha','Assa 10% mais rápido',30,1.7,15],['slot','Mais um forno','Assa mais pizzas ao mesmo tempo',150,3.5,4],['shelf','Balcão maior','Guarda +1 pizza pronta',90,2.6,4],
+ ['price','Receita secreta','Pizzas valem +20%',60,1.75,40],['pat','Cadeiras confortáveis','Clientes esperam +5s',50,1.7,10],['fame','Propaganda','Clientes chegam mais rápido',100,1.9,10],
+ ['chef','Pizzaiolo','Monta e põe no forno sozinho (mais rápido a cada nível)',350,2.1,10],['out','Forneiro','Tira as pizzas no ponto perfeito sozinho',900,1,1]];
+const SPOTS=[52,132,212,292];
+
+// ---------- save (the hub relays to the cloud db; never pushed before the first read answers) ----------
+let S={money:20,lv:1,xp:0,up:{},mute:0,last:0,v:1,streak:0,best:0,vet:-1,rate:0,served:0};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S={...S,...s}}catch(e){}
+const fix=()=>{S.idx=S.lv-1};fix();
+const inHub=window.parent!==window,remote={ok:false,last:''};
+function push(){const s=JSON.stringify(S);if(!remote.ok||s===remote.last)return;remote.last=s;if(inHub)parent.postMessage({t:'save',k:KEY,s},'*');else window.Cloud&&Cloud.put(KEY,s)}
+const save=now=>{S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(now)push()};
+let welcomed=0;
+function adopt(s){if(s)try{const r=JSON.parse(s);if((r.last||0)>=(S.last||0)){S={...S,...r};fix()}}catch(e){}remote.ok=true;if(!welcomed)welcome();push();
+ if(S.vet<0){if(inHub)parent.postMessage({t:'load',k:OLD},'*');else veteran(localStorage.getItem(OLD))}tops();ui()}
+// players of the old walking pizzeria get a permanent head start from their old chain
+function veteran(s){if(S.vet>=0)return;let o=null;try{o=JSON.parse(s)}catch(e){}
+ S.vet=o?Math.min(100,10*((o.idx||0)+1)+(o.stars||0)):0;if(S.vet){S.money+=50*S.vet;setTimeout(()=>{$('ot').textContent=`Sua rede da pizzaria antiga virou experiência: +${S.vet}% em tudo, para sempre, e ${fmt(50*S.vet)} para começar.`;$('ov').textContent='🍕 Veterano';$('off').classList.add('on')},600)}save(1)}
+
+function fmt(n){if(n<1000)return String(Math.floor(n));const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return (n<100?n.toFixed(1).replace(/\.0$/,''):Math.floor(n))+u[i]}
+
+// ---------- sound ----------
+let ac=null;
+function audio(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f,d=.08,type='square',v=.04,f2){if(S.mute||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+const seq=(fs,gap=.07)=>fs.forEach((f,i)=>setTimeout(()=>tone(f,.14,'triangle',.07),i*gap*1000));
+const SFX={top:()=>tone(500+Math.random()*200,.04,'triangle',.05),dough:()=>tone(200,.08,'sine',.07,140),oven:()=>tone(150,.2,'sawtooth',.03,90),ding:()=>tone(1320,.15,'sine',.06),
+ cash:()=>seq([988,1319],.05),perfect:()=>seq([784,988,1319,1568],.05),burn:()=>tone(120,.3,'sawtooth',.05,60),no:()=>tone(160,.1,'square',.04),lvl:()=>seq([523,659,784,1047]),angry:()=>tone(220,.2,'square',.04,150)};
+const SPK='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const MUTE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const paintSnd=()=>$('snd').innerHTML=S.mute?MUTE:SPK;paintSnd();$('snd').onclick=()=>{S.mute^=1;paintSnd();audio();save(1)};
+
+// ---------- rules ----------
+const U=k=>S.up[k]||0,need=()=>Math.round(8*S.lv**1.5);
+const recOpen=()=>REC.filter(r=>r[3]<=S.lv),topsOpen=()=>new Set(recOpen().flatMap(r=>r[1]));
+const bakeT=()=>8*.9**U('oven'),ovens=()=>2+U('slot'),shelfMax=()=>2+U('shelf'),patience=()=>32+5*U('pat');
+const pmul=()=>(1+.2*U('price'))*1.15**(S.lv-1)*(1+(Math.max(0,S.vet))/100);
+const upCost=u=>Math.ceil(u[3]*u[4]**U(u[0]));
+let board=null,oven=[],shelf=[],custs=[],spawnT=1.5,chefT=3,fx=[],secInc=0,secT=0,shake=0;
+function gainXP(n){S.xp+=n;while(S.xp>=need()){S.xp-=need();S.lv++;fix();SFX.lvl();const r=REC.find(r=>r[3]===S.lv);toast(`Fama ${S.lv}! `+(r?`Novo sabor: ${r[0]}`:'Pizzas valem mais'));burst(W/2,L.cy,60);tops()}}
+function spawn(){const free=SPOTS.findIndex((_,i)=>!custs.some(c=>c.s===i&&!c.out));if(free<0)return;const rs=recOpen(),r=rs[Math.floor(Math.random()*rs.length)];
+ custs.push({s:free,x:-30,r:REC.indexOf(r),t:0,P:patience()*(1+.1*r[1].length),face:['🧑','👩','👨','👵','🧔','👧','👦','👴','👩‍🦱','🧑‍🦰'][Math.floor(Math.random()*10)],col:`hsl(${Math.random()*360|0} 55% 55%)`,in:1})}
+function pay(c,q){const r=REC[c.r],tip=1+.6*Math.max(0,1-c.t/c.P),st=1+.05*Math.min(S.streak,20),v=r[2]*pmul()*q*tip*st;
+ S.money+=v;secInc+=v;S.served++;c.out=1;c.happy=q>1;float(SPOTS[c.s],L.cy0-10,(q>1?'Perfeita! +':'+')+fmt(v),q>1?'#ffe066':'#fff');coins(SPOTS[c.s],L.cy0);
+ if(q>1){S.streak++;S.best=Math.max(S.best,S.streak);SFX.perfect();if(S.streak%5===0)toast(`🔥 ${S.streak} perfeitas seguidas! +${Math.min(S.streak,20)*5}%`)}else SFX.cash();gainXP(q>1?2:1);bump()}
+// serve every shelf pizza that matches a waiting customer, oldest customer first
+function serve(){for(let k=0;k<shelf.length;k++){const p=shelf[k],c=custs.filter(c=>!c.out&&!c.in&&RK[c.r]===p.k).sort((a,b)=>b.t/b.P-a.t/a.P)[0];if(c){shelf.splice(k,1);k--;pay(c,p.q)}}}
+function takeOut(i){const o=oven[i];if(!o)return;const b=bakeT(),r=o.t/b;
+ if(r<1){toast('Ainda está crua!');SFX.no();return}
+ oven[i]=null;if(r>1.8){toast('Queimou!');SFX.burn();smoke(i);S.streak=0;return}
+ const q=r<=1.3?1.5:1;if(shelf.length>=shelfMax()){toast('Balcão cheio! Pizza perdida');SFX.no();return}
+ shelf.push({k:o.k,tops:o.tops,q});SFX.ding();if(q>1){const p=ovenR(i);fx.push({txt:'No ponto!',x:p.x+p.w/2,y:p.y,vy:-30,t:1,col:'#ffe066'})}serve()}
+function toOven(k,tops){const i=[...Array(ovens()).keys()].find(i=>!oven[i]);if(i===undefined)return false;oven[i]={k,tops,t:0};SFX.oven();return true}
+function step(dt){
+ const b=bakeT();
+ for(let i=0;i<ovens();i++){const o=oven[i];if(!o)continue;const before=o.t/b;o.t+=dt;const r=o.t/b;
+  if(before<1&&r>=1)SFX.ding();
+  if(U('out')&&r>=1.05)takeOut(i);else if(r>2.4){oven[i]=null;smoke(i);toast('Uma pizza queimou no forno!');SFX.burn();S.streak=0}}
+ // customers: arrive, wait at the counter, leave angry when patience runs out
+ if((spawnT-=dt)<0){spawnT=(9-3*Math.min(1,S.lv/8))*.9**U('fame')*(.7+Math.random()*.6);spawn()}
+ for(const c of custs){const tx=c.out?W+40:SPOTS[c.s];c.x+=(tx-c.x)*Math.min(1,dt*(c.out?2.5:4));if(c.in&&Math.abs(tx-c.x)<2)c.in=0;
+  if(!c.out&&!c.in){c.t+=dt;if(c.t>c.P){c.out=1;c.mad=1;S.streak=0;toast('Um cliente cansou de esperar');SFX.angry()}}if(c.out&&c.x>W+30)c.gone=1}
+ custs=custs.filter(c=>!c.gone);serve();
+ // pizzaiolo: makes a pizza for the customer who has waited the longest and has nothing on the way
+ if(U('chef')&&(chefT-=dt)<0){chefT=Math.max(1.2,6-.5*U('chef'));const way=[...oven.filter(Boolean).map(o=>o.k),...shelf.map(p=>p.k)];
+  const c=custs.filter(c=>!c.out&&!c.in).sort((a,b)=>b.t/b.P-a.t/a.P).find(c=>{const k=RK[c.r],i=way.indexOf(k);if(i>=0){way.splice(i,1);return false}return true});
+  if(c)toOven(RK[c.r],REC[c.r][1])}
+ if((secT+=dt)>=1){if(U('chef')&&U('out'))S.rate=S.rate*.95+secInc/secT*.05;secInc=0;secT=0}
+ for(const f of fx){f.t-=dt;if(f.vy!==undefined){f.y+=f.vy*dt;if(f.g)f.vy+=380*dt}if(f.vx!==undefined)f.x+=f.vx*dt;if(f.coin){const k=Math.min(1,dt*(f.t<.6?7:1));f.x+=(W*.62-f.x)*k;f.y+=(-12-f.y)*k}}fx=fx.filter(f=>f.t>0);
+ shake=Math.max(0,shake-dt)}
+
+// ---------- layout ----------
+const cv=$('c'),cx=cv.getContext('2d'),W=360;let H=600,sc=1,dpr=1,L={};
+function resize(){const r=cv.getBoundingClientRect();if(!r.width)return;dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;sc=r.width/W;H=Math.max(460,r.height/sc);
+ const cy0=150,shy=cy0+32,oy=shy+52,rows=Math.ceil(ovens()/3),oh=74,by=oy+rows*(oh+8)+6;L={cy0,shy,oy,oh,by,cy:by+(H-by)/2,pr:Math.max(40,Math.min(95,(H-by)/2-10))}}
+new ResizeObserver(resize).observe(cv);resize();
+const ovenR=i=>({x:12+(i%3)*114,y:L.oy+Math.floor(i/3)*(L.oh+8),w:108,h:L.oh});
+
+// ---------- input ----------
+cv.addEventListener('pointerdown',e=>{audio();$('hi').style.opacity=0;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/sc,y=(e.clientY-r.top)/sc;
+ for(let i=0;i<ovens();i++){const o=ovenR(i);if(x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h){takeOut(i);return}}
+ for(let k=0;k<shelf.length;k++){const px=40+k*58;if(Math.hypot(x-px,y-(L.shy+20))<24){shelf.splice(k,1);toast('Pizza jogada fora');SFX.no();return}}});
+$('mass').onclick=()=>{audio();$('hi').style.opacity=0;if(board){toast('Já tem massa na tábua');return}board={tops:new Set()};SFX.dough();tops()};
+$('trash').onclick=()=>{if(!board)return;board=null;SFX.no();tops()};
+$('bake').onclick=()=>{audio();if(!board){toast('Comece pela massa 🍕');SFX.no();return}if(!toOven(key(board.tops),[...board.tops])){toast('Todos os fornos ocupados');SFX.no();return}board=null;tops()};
+function tops(){const open=topsOpen();$('tops').innerHTML=TOP.map(t=>`<button class="tp${board&&board.tops.has(t[0])?' on':''}" data-t="${t[0]}" ${!open.has(t[0])||!board?'disabled':''} aria-label="${t[2]}" title="${t[2]}">${open.has(t[0])?t[1]:'🔒'}</button>`).join('');
+ $('mass').disabled=!!board;$('bake').disabled=!board}
+$('tops').onclick=e=>{const b=e.target.closest('button[data-t]');if(!b||b.disabled||!board)return;const t=b.dataset.t;board.tops.has(t)?board.tops.delete(t):board.tops.add(t);SFX.top();tops()};
+
+// ---------- drawing ----------
+const rr=(x,y,w,h,r)=>{cx.beginPath();cx.roundRect(x,y,w,h,r)};
+function label(s,x,y,sz,col){cx.font=`800 ${sz}px "Baloo 2",sans-serif`;cx.textAlign='center';cx.lineJoin='round';cx.lineWidth=4;cx.strokeStyle='#000a';cx.strokeText(s,x,y);cx.fillStyle=col||'#fff';cx.fillText(s,x,y)}
+function emo(e,x,y,sz){cx.font=`${sz}px "Apple Color Emoji","Noto Color Emoji",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(e,x,y);cx.textBaseline='alphabetic'}
+function float(x,y,s,col){fx.push({txt:s,x,y,vy:-30,t:1.3,col})}
+function burst(x,y,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=60+Math.random()*150;fx.push({g:1,x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-100,t:1+Math.random()*.5,c:['#e0432f','#ffcf4a','#2e8b47','#fff'][i%4]})}}
+function coins(x,y){for(let i=0;i<8;i++)fx.push({coin:1,x:x+(Math.random()-.5)*30,y:y+(Math.random()-.5)*20,t:.7+i*.04})}
+function smoke(i){const o=ovenR(i);for(let k=0;k<14;k++)fx.push({sm:1,x:o.x+o.w/2+(Math.random()-.5)*40,y:o.y+20,vy:-30-Math.random()*30,t:1.2+Math.random()*.6});shake=.25}
+function bump(){const c=$('cash');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
+// bake 0 raw, 1 done, 1.8+ burnt
+function pizza(x,y,r,tps,bake){const b=Math.min(1,bake),bu=Math.max(0,Math.min(1,(bake-1.3)/.6));
+ const mix=(a,c,t)=>a.map((v,i)=>Math.round(v+(c[i]-v)*t));let crust=mix([243,217,160],[214,148,70],b);crust=mix(crust,[60,40,28],bu);
+ cx.fillStyle='#0003';cx.beginPath();cx.ellipse(x,y+r*.12,r,r*.9,0,0,7);cx.fill();
+ cx.fillStyle=`rgb(${crust})`;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();
+ cx.fillStyle=`rgb(${mix(mix([214,60,40],[190,40,25],b),[70,30,20],bu)})`;cx.beginPath();cx.arc(x,y,r*.84,0,7);cx.fill();
+ cx.fillStyle=`rgb(${mix(mix([255,240,190],[255,214,94],b),[90,60,30],bu)})`;for(let k=0;k<9;k++){const a=k*2.4,d=r*(k%3)*.28;cx.beginPath();cx.arc(x+Math.cos(a)*d,y+Math.sin(a)*d,r*.26,0,7);cx.fill()}
+ tps.forEach((t,j)=>{for(let k=0;k<4;k++){const a=j*1.7+k*Math.PI/2,d=r*(.35+.22*((j+k)%2));emo(TE[t],x+Math.cos(a)*d,y+Math.sin(a)*d,r*.3)}});
+ if(bu>.5){cx.fillStyle=`rgba(30,20,10,${(bu-.5)*1.2})`;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill()}}
+function draw(perf){
+ cx.setTransform(dpr*sc,0,0,dpr*sc,0,0);if(shake)cx.translate((Math.random()-.5)*6,0);
+ // dining wall and counter
+ cx.fillStyle='#f3dfb8';cx.fillRect(0,0,W,L.cy0+20);cx.fillStyle='#e9cf9c';for(let x=0;x<W;x+=24)cx.fillRect(x,0,12,L.cy0+20);
+ cx.fillStyle='#2e8b47';cx.fillRect(0,0,W,8);cx.fillStyle='#fff';cx.fillRect(0,8,W,6);cx.fillStyle='#e0432f';cx.fillRect(0,14,W,8);
+ for(const c of custs){const x=c.x,y=L.cy0-6,bob=Math.sin(perf/300+c.s)*2;
+  cx.fillStyle=c.col;rr(x-16,y-18+bob,32,30,10);cx.fill();emo(c.mad?'😠':c.happy?'😋':c.t/c.P>.66?'😟':c.face,x,y-34+bob,30);
+  if(!c.out){const r=REC[c.r],tw=Math.max(66,r[1].length*17+18),ty=34;cx.fillStyle='#fff';rr(x-tw/2,ty-8,tw,46,8);cx.fill();cx.beginPath();cx.moveTo(x-6,ty+38);cx.lineTo(x+6,ty+38);cx.lineTo(x,ty+46);cx.fill();
+   cx.font='800 10px "Baloo 2",sans-serif';cx.textAlign='center';cx.fillStyle='#3a2414';cx.fillText(r[0],x,ty+3);
+   if(r[1].length)r[1].forEach((t,j)=>emo(TE[t],x-(r[1].length-1)*8.5+j*17,ty+18,15));else emo('🧀',x,ty+18,16);
+   const p=1-c.t/c.P;cx.fillStyle='#0002';rr(x-tw/2+6,ty+30,tw-12,4,2);cx.fill();cx.fillStyle=p>.5?'#3cb371':p>.25?'#ffb020':'#e0432f';rr(x-tw/2+6,ty+30,(tw-12)*p,4,2);cx.fill()}}
+ cx.fillStyle='#7a4a2a';cx.fillRect(0,L.cy0+8,W,14);cx.fillStyle='#9a6440';cx.fillRect(0,L.cy0+8,W,4);
+ // kitchen floor
+ for(let y=L.cy0+22;y<H;y+=30)for(let x=0;x<W;x+=30){cx.fillStyle=((x+y)/30|0)%2?'#e9e2d6':'#dcd3c4';cx.fillRect(x,y,30,30)}
+ // shelf of ready pizzas
+ cx.fillStyle='#b9b3a8';rr(10,L.shy,W-20,40,8);cx.fill();cx.fillStyle='#d4cfc6';rr(10,L.shy,W-20,8,6);cx.fill();
+ for(let k=0;k<shelfMax();k++){const px=40+k*58;if(shelf[k]){pizza(px,L.shy+20,18,shelf[k].tops,shelf[k].q>1?1:1.2);if(shelf[k].q>1)emo('✨',px+16,L.shy+6,11)}else{cx.strokeStyle='#8d867b';cx.setLineDash([3,3]);cx.lineWidth=1.5;cx.beginPath();cx.arc(px,L.shy+20,16,0,7);cx.stroke();cx.setLineDash([])}}
+ label('Balcão',W-46,L.shy+26,13);
+ // ovens with a heat bar: green is the perfect window, red burns
+ const b=bakeT();
+ for(let i=0;i<ovens();i++){const o=ovenR(i),p=oven[i];cx.fillStyle='#0003';rr(o.x,o.y+4,o.w,o.h,10);cx.fill();cx.fillStyle='#8c3b2a';rr(o.x,o.y,o.w,o.h,10);cx.fill();
+  cx.fillStyle='#a84a35';for(let yy=0;yy<o.h-8;yy+=10)for(let xx=0;xx<o.w;xx+=20)cx.fillRect(o.x+xx+((yy/10)%2?10:0),o.y+yy+2,18,8);
+  cx.fillStyle='#2b1d16';cx.beginPath();cx.ellipse(o.x+o.w/2,o.y+o.h*.55,o.w*.38,o.h*.32,0,0,7);cx.fill();
+  const g=.5+.5*Math.sin(perf/200+i);cx.fillStyle=`rgba(255,${120+g*60|0},40,.9)`;cx.beginPath();cx.ellipse(o.x+o.w/2,o.y+o.h*.72,o.w*.3,o.h*.1,0,0,7);cx.fill();
+  if(p){const r=p.t/b;pizza(o.x+o.w/2,o.y+o.h*.52,17,p.tops,r);
+   const bx=o.x+8,bw=o.w-16,by=o.y+o.h-10;cx.fillStyle='#0008';rr(bx,by,bw,7,3);cx.fill();cx.fillStyle='#3cb371';cx.fillRect(bx+bw/2.4,by,bw*(.3/2.4),7);cx.fillStyle='#e0432f';cx.fillRect(bx+bw*1.8/2.4,by,bw*.6/2.4,7);
+   cx.fillStyle='#fff';cx.fillRect(bx+Math.min(1,r/2.4)*bw-1.5,by-2,3,11);
+   if(r>=1&&r<=1.3){cx.strokeStyle='#ffe066';cx.lineWidth=3;cx.globalAlpha=.5+.5*Math.sin(perf/90);rr(o.x-2,o.y-2,o.w+4,o.h+4,12);cx.stroke();cx.globalAlpha=1;label('TIRE!',o.x+o.w/2,o.y+14,13,'#ffe066')}
+   else if(r>1.8){label('QUEIMANDO',o.x+o.w/2,o.y+14,11,'#ff8a7a')}
+   if(r>1.5&&Math.random()<.2)fx.push({sm:1,x:o.x+o.w/2,y:o.y+10,vy:-25,t:1})}
+  else label('livre',o.x+o.w/2,o.y+16,11,'#ffd9c9')}
+ // cutting board with the pizza being made
+ cx.fillStyle='#0002';cx.beginPath();cx.ellipse(W/2,L.cy+8,L.pr+18,L.pr+12,0,0,7);cx.fill();cx.fillStyle='#c98a4b';cx.beginPath();cx.ellipse(W/2,L.cy,L.pr+18,L.pr+12,0,0,7);cx.fill();
+ cx.fillStyle='#b5773c';cx.fillRect(W/2+L.pr+10,L.cy-8,40,16);
+ if(board)pizza(W/2,L.cy,L.pr,[...board.tops],0);else{cx.globalAlpha=.6;label('Toque em 🍕 Massa',W/2,L.cy+6,16);cx.globalAlpha=1}
+ if(board){const k=key(board.tops),m=REC.findIndex((r,i)=>RK[i]===k&&r[3]<=S.lv);label(m>=0?REC[m][0]:'Sem receita',W/2,L.cy+L.pr+30>H?L.cy-L.pr-8:L.cy+L.pr+26,14,m>=0?'#fff':'#ffb4a8')}
+ for(const f of fx){if(f.txt){cx.globalAlpha=Math.min(1,f.t*2);label(f.txt,f.x,f.y,15,f.col);cx.globalAlpha=1}
+  else if(f.coin){cx.fillStyle='#ffcf4a';cx.beginPath();cx.arc(f.x,f.y,4,0,7);cx.fill()}
+  else if(f.sm){cx.fillStyle=`rgba(80,80,80,${Math.min(.5,f.t*.4)})`;cx.beginPath();cx.arc(f.x,f.y,8+(1.5-f.t)*8,0,7);cx.fill()}
+  else{cx.globalAlpha=Math.min(1,f.t*2);cx.fillStyle=f.c;cx.fillRect(f.x-2,f.y-2,4,4);cx.globalAlpha=1}}}
+
+// ---------- UI ----------
+let tt=0;function toast(s){const t=$('to');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
+function ui(){$('mo').textContent=fmt(S.money);$('sub').textContent=`Fama ${S.lv} · ${recOpen().length} sabores`+(S.vet>0?` · veterano +${S.vet}%`:'')+(S.streak>=2?` · 🔥${S.streak}`:'');
+ $('barf').style.width=Math.min(100,S.xp/need()*100)+'%';const nr=REC.find(r=>r[3]>S.lv);$('barl').textContent=`Fama ${S.lv} · ${S.xp}/${need()}`+(nr?` · próximo sabor: ${nr[0]}`:'');
+ $('dot').hidden=!UPS.some(u=>U(u[0])<u[5]&&S.money>=upCost(u))}
+function renderUps(){$('pp').textContent=`${S.served} pizzas servidas · recorde de perfeitas seguidas: ${S.best}`;
+ $('ul').innerHTML=UPS.map(u=>{const l=U(u[0]),c=upCost(u),mx=l>=u[5];return `<div class="row"><div><b>${u[1]}${u[5]>1?' · nível '+(l+1):''}</b><span>${u[2]}</span></div><button data-u="${u[0]}" ${mx||S.money<c?'disabled':''}>${mx?(u[5]>1?'Máx':'Feito'):fmt(c)}</button></div>`}).join('')
+ +`<h3>Cardápio</h3>`+REC.map(r=>`<div class="row"><div><b>${r[3]>S.lv?'🔒 ':''}${r[0]}</b><span>${r[1].length?r[1].map(t=>TE[t]).join(' '):'🧀 só queijo'} · vale ${fmt(r[2]*pmul())}${r[3]>S.lv?' · fama '+r[3]:''}</span></div></div>`).join('')}
+$('upb').onclick=()=>{audio();renderUps();$('sh').classList.add('on')};$('cl').onclick=()=>$('sh').classList.remove('on');
+$('sh').onclick=e=>{if(e.target.id==='sh')$('sh').classList.remove('on')};
+$('ul').onclick=e=>{const b=e.target.closest('button[data-u]');if(!b||b.disabled)return;const u=UPS.find(u=>u[0]===b.dataset.u),c=upCost(u);if(S.money<c)return;S.money-=c;S.up[u[0]]=U(u[0])+1;
+ if(u[0]==='slot')resize();SFX.lvl();save(1);renderUps();ui()};
+addEventListener('keydown',e=>{if(e.key==='Escape')for(const id of['sh','off'])$(id).classList.remove('on')});
+
+// ---------- offline: with a pizzaiolo and a forneiro the kitchen keeps selling, half speed, up to 2h ----------
+function welcome(){welcomed=1;const away=Math.min(7200,(Date.now()-(S.last||Date.now()))/1000);if(away<60||!(U('chef')&&U('out')&&S.rate>0))return;
+ const g=S.rate*.5*away;S.money+=g;$('ot').textContent=`Você ficou fora ${Math.round(away/60)} min. O pizzaiolo e o forneiro venderam:`;$('ov').textContent='+'+fmt(g);$('off').classList.add('on')}
+$('ob').onclick=()=>{$('off').classList.remove('on');bump();SFX.cash()};
+
+// ---------- start ----------
+tops();ui();
+if(inHub){$('bk').hidden=false;$('bk').onclick=()=>{save(1);parent.postMessage({t:'close'},'*')};
+ addEventListener('message',e=>{const m=e.data;if(e.source!==parent||!m||m.t!=='state'||!m.ok)return;if(m.k===KEY)adopt(m.s);else if(m.k===OLD)veteran(m.s)});parent.postMessage({t:'load',k:KEY},'*')}
+else{welcome();if(window.Cloud)Cloud.load(KEY).then(r=>r.ok?adopt(r.s):S.vet<0&&veteran(localStorage.getItem(OLD)));else if(S.vet<0)veteran(localStorage.getItem(OLD))}
+let lt=performance.now(),ut=0,st=0;
+function frame(now){const dt=Math.min(.1,(now-lt)/1000);lt=now;step(dt);draw(now);if((ut+=dt)>.3){ut=0;ui()}if((st+=dt)>9){st=0;save(1)}requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+addEventListener('pagehide',()=>save(1));document.addEventListener('visibilitychange',()=>{if(document.hidden)save(1)});
+console.assert(key(['ceb','cal'])===key(['cal','ceb'])&&RK[0]===''&&fmt(1500)==='1.5K','pizza self-check');
+}
+</script>
 </body>
 </html>
