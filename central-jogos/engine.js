@@ -25,8 +25,9 @@ const inHub=window.parent!==window,remote={ok:false,last:''};
 if(inHub)$('bk').onclick=()=>{save(1);window.parent.postMessage({t:'close'},'*')};
 function push(){const s=JSON.stringify(S);if(!remote.ok||s===remote.last)return;remote.last=s;
  if(inHub)window.parent.postMessage({t:'save',k:G.key,s},'*');else window.Cloud&&Cloud.put(G.key,s)}
+const migrate=()=>{if((S.v||0)<2){if(S.un>=10)S.un++;S.v=2}};migrate();
 const save=now=>{S.last=Date.now();try{localStorage.setItem(G.key,JSON.stringify(S))}catch(e){}if(now)push()};
-function adopt(s){if(s)try{const r=JSON.parse(s);if((r.last||0)>=(S.last||0)){S={...S,...r,up:{...S.up,...r.up}};build();paintSnd()}}catch(e){}
+function adopt(s){if(s)try{const r=JSON.parse(s);if((r.last||0)>=(S.last||0)){S={...S,...r,up:{...S.up,...r.up}};migrate();build();paintSnd()}}catch(e){}
  remote.ok=true;if(!welcomed)welcome();push()}
 
 function fmt(n){if(n<1000)return String(Math.floor(n));const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return (n<100?n.toFixed(1).replace(/\.0$/,''):Math.floor(n))+u[i]}
@@ -54,7 +55,7 @@ const UPS=[['spd',l=>`Velocidade +${l*8}%`,20],['cap',l=>`Carrega ${4+l} ${G.ite
  ['hspd',l=>`Equipe ${l*10}% mais rápida, atendimento ${l*8}% mais rápido`,20],['hcap',()=>`Cada ajudante carrega ${hcap()} ${G.items}`,20]];
 const NX=G.unl[G.unl.length-1].c;
 const UNL=[...G.unl.slice(0,-1),
- {n:HX.hall,k:'hall',x:90,y:600,c:NX*1.1},{n:HX.tables+' 1-2',k:'tables',x:90,y:710,c:NX*1.3},{n:HX.cleaner,k:'cleaner',x:190,y:860,c:NX*1.7},
+ {n:'Pedidos',k:'orders',x:262,y:236,c:NX*.9},{n:HX.hall,k:'hall',x:90,y:600,c:NX*1.1},{n:HX.tables+' 1-2',k:'tables',x:90,y:710,c:NX*1.3},{n:HX.cleaner,k:'cleaner',x:190,y:860,c:NX*1.7},
  {n:HX.tables+' 3-4',k:'tables',x:255,y:760,c:NX*2.1},{n:HX.helper+' 4',k:'helper',x:30,y:240,c:NX*2.6},{n:HX.tables+' 5-6',k:'tables',x:90,y:810,c:NX*3.2},
  {n:HX.helper+' 5',k:'helper',x:30,y:240,c:NX*4},{n:(HX.reg2||'Caixa 2'),k:'reg2',x:115,y:290,c:NX*4.5},{...G.unl[G.unl.length-1],c:NX*5}];
 const padCost=()=>UNL[S.un].c*mult();
@@ -66,14 +67,14 @@ const OLD=G.olds||(G.unit==='Filial'?['Minhas filiais','sozinhas','suas filiais'
 const passive=()=>{let r=0;for(let i=0;i<S.idx;i++)r+=brRate(i);return r};
 
 // ---------- world ----------
-let P,st,dock,F,tables,diners,cleaner,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
+let ord,P,st,dock,F,tables,diners,cleaner,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
 const mkSt=x=>({x,n:0,t:0,pop:0,b:0});
 const mkHelper=()=>({x:30,y:240,c:0,t:0,b:0,m:'get',o:null,d:null,face:1,col:['#3b82c4','#8a4fd1','#2e9e5b'][helpers.length%3]});
-function apply(u){({st:()=>st.push(mkSt(u.x)),helper:()=>helpers.push(mkHelper()),staff:()=>F.staff=1,boost:()=>F.boost=1,lane:()=>F.lane={n:0,pop:0,fly:0},deco:()=>F.deco=1,reg2:()=>F.reg2=1,hall:()=>F.hall=1,
+function apply(u){({st:()=>st.push(mkSt(u.x)),helper:()=>helpers.push(mkHelper()),staff:()=>F.staff=1,boost:()=>F.boost=1,lane:()=>F.lane={n:0,pop:0,fly:0},deco:()=>F.deco=1,reg2:()=>F.reg2=1,orders:()=>{ord=newOrder()},hall:()=>F.hall=1,
  tables:()=>{for(let i=0;i<2;i++){const[x,y]=TABLES[tables.length];tables.push({x,y,st:'free',tip:0,c:0,b:0})}},cleaner:()=>cleaner={x:190,y:860,t:0,face:1,tg:null}})[u.k]()}
 function build(){
  P={x:140,y:260,c:0,t:0,face:1};st=[mkSt(55)];dock={n:0,pop:0};F={staff:0,boost:0,deco:0,lane:null};
- tables=[];diners=[];cleaner=null;custs=[];vehs=[];helpers=[];piles=[{x:262,y:355,v:0},{x:300,y:520,v:0}];fl=[];parts=[];spawnT=1;vehT=3;
+ tables=[];diners=[];cleaner=null;custs=[];vehs=[];helpers=[];piles=[{x:262,y:355,v:0},{x:300,y:520,v:0},{x:225,y:250,v:0}];ord=null;fl=[];parts=[];spawnT=1;vehT=3;
  for(let i=0;i<S.un;i++)apply(UNL[i]);
  for(const o of[...st,...helpers,...tables])o.b=1;P.fly=0;dock.fly=0;
  $('nm').textContent=name();sub();bar();
@@ -122,6 +123,7 @@ function step(dt){
  for(const o of st)if(near(P,o.x,140,30)&&o.n>0&&P.c<pcap()&&P.t>.11){const f=topOf(o.x,G.stY,o.n);o.n--;P.c++;P.t=0;SFX.pick(P.c);flyIt(f.x,f.y,P,pTop)}
  if(P.c>0&&P.t>.09){
   if(near(P,70,322,32)&&dock.n<40){const f=pTop();P.c--;dock.n++;dock.pop=1;P.t=0;SFX.drop();flyIt(f.x,f.y,dock,()=>topOf(70,G.dockY,dock.n))}
+  else if(ord&&ord.st==='load'&&near(P,262,236,30)&&ord.n<ord.cap){const f=pTop();P.c--;ord.n++;ord.pop=1;P.t=0;SFX.drop();flyIt(f.x,f.y,ord,ordTop)}
   else if(F.lane&&near(P,300,460,32)&&F.lane.n<40){const f=pTop();P.c--;F.lane.n++;F.lane.pop=1;P.t=0;SFX.drop();flyIt(f.x,f.y,F.lane,()=>topOf(304,470,F.lane.n))}}
  for(const p of piles)if(p.v>0&&near(P,p.x,p.y,36)){S.money+=p.v;fly(p.x,p.y-20,'+'+fmt(p.v),'#ffe066');coinsTo(p.x,p.y);bump();SFX.cash();p.v=0}
  const pd=UNL[S.un];
@@ -145,8 +147,8 @@ function step(dt){
     else if(h.o.n===0&&h.t>.6){h.o=null;h.t=0}}
   }else{
    if(!h.d){const lane=F.lane&&i%2===1;
-    h.d=lane&&F.lane.n<40||(!lane&&dock.n>=40&&F.lane)?{x:300,y:460+off,s:F.lane}:{x:70+off,y:322,s:dock}}
-   if(mv(h,h.d.x,h.d.y,hspd(),dt)&&h.t>.15){if(h.c>0&&h.d.s.n<40){const f=hTop(h)(),d=h.d;h.c--;d.s.n++;d.s.pop=1;h.t=0;flyIt(f.x,f.y,d.s,d.s===dock?()=>topOf(70,G.dockY,dock.n):()=>topOf(304,470,F.lane.n))}if(!h.c){h.m='get';h.d=null}}}});
+    h.d=ord&&ord.st==='load'&&i%3===2&&ord.n<ord.cap?{x:262+off,y:250,s:ord}:lane&&F.lane.n<40||(!lane&&dock.n>=40&&F.lane)?{x:300,y:460+off,s:F.lane}:{x:70+off,y:322,s:dock}}
+   if(mv(h,h.d.x,h.d.y,hspd(),dt)&&h.t>.15){if(h.c>0&&h.d.s.n<(h.d.s.cap||40)&&(h.d.s!==ord||ord.st==='load')){const f=hTop(h)(),d=h.d;h.c--;d.s.n++;d.s.pop=1;h.t=0;flyIt(f.x,f.y,d.s,()=>sinkTop(d.s))}else if(h.c>0&&h.d.s===ord){h.d=null}if(!h.c){h.m='get';h.d=null}}}});
  // walk-in customers: a second register opens a second, shorter line with its own cashier
  const pickLine=()=>{if(!F.reg2)return 0;const n=l=>custs.filter(c=>!c.out&&c.l===l).length;return n(1)<Q2&&n(1)<n(0)?1:0};
  if((spawnT-=dt)<0){spawnT=(F.boost?2:3.4)/(1+tables.length*.08)*(.7+Math.random()*.6);if(custs.filter(c=>!c.out).length<(F.boost?G.qMax[1]:G.qMax[0])+(F.hall?2:0)+(F.reg2?Q2:0))
@@ -173,7 +175,7 @@ function step(dt){
  for(const f of fl){f.t-=dt;f.y-=30*dt}fl=fl.filter(f=>f.t>0);
  for(const p of parts){p.t-=dt;if(p.it&&p.t<=0&&!p.done){p.done=1;p.obj.fly--}if(p.vx!==undefined){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=380*dt}}parts=parts.filter(p=>p.t>0);
  shake=Math.max(0,shake-dt);
- stepHall(dt);
+ stepHall(dt);stepOrder(dt);
  for(const o of[...st,...helpers])o.b=Math.min(1,o.b+dt*2.5);
  for(const c of custs)if(c.j)c.j=Math.min(1,c.j+dt*2.2);
  if(P.walk&&(P.dt=(P.dt||0)+dt)>.11){P.dt=0;parts.push({dust:1,x:P.x-P.face*6,y:P.y,t:.45})}
@@ -197,10 +199,19 @@ function stepHall(dt){
   if(!c.tg||c.tg.st!=='dirty')c.tg=tables.find(t=>t.st==='dirty')||null;
   if(c.tg){if(mv(c,c.tg.x,c.tg.y+18,hspd(),dt)&&(c.t>.8)){clean(c.tg);c.tg=null;c.t=0}}else{mv(c,190,860,hspd(),dt);c.t=0}}
 }
+// wholesale orders from other businesses: fill the van, it leaves, and comes back with a bigger payment
+const BIZ=G.biz||['Mercado Bom Preço','Escola Estrela','Hotel Central','Escritório Alfa','Estádio Municipal','Hospital da Cidade'];
+function newOrder(){const need=8+Math.floor(Math.random()*8)+S.up.pat*2;return{biz:BIZ[Math.random()*BIZ.length|0],cap:need,n:0,pop:0,fly:0,st:'load',t:0,vy:0}}
+const ordTop=()=>({x:300,y:210});
+const sinkTop=s=>s===dock?topOf(70,G.dockY,dock.n):s===F.lane?topOf(304,470,F.lane.n):ordTop();
+function stepOrder(dt){if(!ord)return;ord.pop=Math.max(0,ord.pop-dt*5);
+ if(ord.st==='load'&&ord.n>=ord.cap&&!ord.fly){ord.st='out';ord.t=8;ord.pay=price()*ord.cap*2.5;SFX.sell();toast('Van saiu para '+ord.biz)}
+ else if(ord.st==='out'){ord.vy=Math.min(ord.vy+dt*220,400);if((ord.t-=dt)<0){piles[2].v+=ord.pay;secInc+=ord.pay;fly(300,200,'Entrega feita!','#9cf59f');SFX.cash();const o=newOrder();o.vy=300;ord=o}}
+ else if(ord.vy>0)ord.vy=Math.max(0,ord.vy-dt*260)}
 function goal(){
  const pd=UNL[S.un];
  if(pd&&S.money>=padCost()-S.paid)return pd;
- if(P.c>0)return F.lane&&F.lane.n<dock.n?{x:300,y:460}:{x:70,y:322};
+ if(P.c>0)return ord&&ord.st==='load'&&dock.n>=6?{x:262,y:236}:F.lane&&F.lane.n<dock.n?{x:300,y:460}:{x:70,y:322};
  const p=piles.find(p=>p.v>0);if(p)return p;
  if(!cleaner){const t=tables.find(t=>t.st==='dirty');if(t)return{x:t.x,y:t.y+18}}
  if(!F.staff&&dock.n>0&&custs.some(c=>!c.out))return{x:180,y:318};
@@ -270,6 +281,16 @@ function draw(){
   cx.save();cx.translate(pd.x,pd.y);cx.scale(pul,pul);cx.fillStyle='#0005';rr(-27,-21,54,42,9);cx.fill();cx.fillStyle='#3cb371';rr(-27,21-42*p,54,42*p,9);cx.fill();
   cx.setLineDash([6,4]);cx.lineWidth=3;cx.strokeStyle=ok?'#fff':'#fff9';rr(-27,-21,54,42,9);cx.stroke();cx.setLineDash([]);cx.restore();
   label(pd.n,pd.x,pd.y-28,13);label(fmt(c-S.paid),pd.x,pd.y+6,15,ok?'#9cf59f':'#ffe066')}
+ if(ord){cx.fillStyle='rgba(0,0,0,.2)';rr(240,228,48,22,4);cx.fill();cx.fillStyle='#9c6b3e';rr(238,222,48,22,4);cx.fill();cx.fillStyle='#b98250';for(let i=0;i<3;i++)cx.fillRect(240,225+i*7,44,3);
+  const vy=210-ord.vy,a=Math.max(0,Math.min(1,1-ord.vy/300));cx.globalAlpha=a;
+  cx.fillStyle='rgba(0,0,0,.22)';rr(289,vy-22,26,50,7);cx.fill();cx.fillStyle='#f4f4f4';rr(287,vy-26,26,50,7);cx.fill();cx.fillStyle=G.vanCol||'#e0432f';rr(287,vy-26,26,15,6);cx.fill();
+  cx.fillStyle='#bfe3ff';rr(290,vy-24,20,6,2);cx.fill();cx.fillStyle='#ddd';cx.fillRect(287,vy+4,26,2);cx.globalAlpha=1;
+  if(ord.st==='load'){stack(300,vy+18,Math.min(ord.n-ord.fly,8),ord.pop);
+   cx.fillStyle='#fff';rr(196,180,84,34,8);cx.fill();cx.fillStyle='#1d1a15';cx.font=`700 10px ${G.font}`;cx.textAlign='center';cx.fillText(ord.biz.length>16?ord.biz.slice(0,15)+'…':ord.biz,238,193);
+   cx.fillStyle='#ddd';rr(204,199,68,8,4);cx.fill();cx.fillStyle='#3cb371';rr(204,199,68*Math.min(1,ord.n/ord.cap),8,4);cx.fill();
+   label(`${ord.n}/${ord.cap}`,238,224,12)}
+  else label(`Entregando… ${Math.ceil(ord.t)}s`,238,200,12,'#ffe066');
+  label('Pedidos',262,262,11)}
  G.dock(E);if(F.reg2){cx.fillStyle='#444';rr(101,326,28,18,4);cx.fill();cx.fillStyle='#7fe0a4';rr(105,329,20,7,2);cx.fill()}stack(70,G.dockY,dock.n-dock.fly,dock.pop);label(G.dockName,70,300,12);
  if(!F.staff){label(G.regName,180,290,12);cx.strokeStyle=staffed()?'#3cb371':'#fff9';cx.lineWidth=2.5;cx.setLineDash([4,4]);cx.beginPath();cx.arc(180,316,22,0,7);cx.stroke();cx.setLineDash([])}
  for(const p of piles)if(p.v>0)pile(p);
