@@ -1,6 +1,9 @@
 // Shared idle-shop engine. A game page defines window.GAME (theme, texts, draw hooks) and then loads this file.
 {
-const G=window.GAME,W=360,H=640,OX=[55,135,215,295];
+const G=window.GAME,W=360,H=900,HALL=640,OX=[55,135,215,295];
+// expansion below the shop: a dining hall with tables, a cleaner and more staff, unlocked before the next branch
+const HX=Object.assign({hall:'Salão de mesas',tables:'Mesas',cleaner:'Faxineiro',helper:'Ajudante',dinerIsCustomer:true,tableCol:'#c98a4b'},G.hall);
+const TABLES=[[55,710],[125,710],[255,710],[255,810],[55,810],[125,810]];
 const SPK='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const MUTE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 document.body.insertAdjacentHTML('afterbegin',`
@@ -48,7 +51,11 @@ const pspd=()=>110*(1+.08*S.up.spd);
 const upCost=k=>Math.ceil(G.upBase*1.65**S.up[k]*(1+S.idx*.5));
 const UPS=[['spd',l=>`Velocidade +${l*8}%`,20],['cap',l=>`Carrega ${4+l} ${G.items}`,26],['oven',()=>`Produz 1 a cada ${prodT().toFixed(1)}s`,20],['price',l=>`Preço +${l*20}%`,999],['pat',l=>`Pedidos de até ${3+l} ${G.items}`,12],
  ['hspd',l=>`Equipe ${l*10}% mais rápida, atendimento ${l*8}% mais rápido`,20],['hcap',()=>`Cada ajudante carrega ${hcap()} ${G.items}`,20]];
-const UNL=G.unl;
+const NX=G.unl[G.unl.length-1].c;
+const UNL=[...G.unl.slice(0,-1),
+ {n:HX.hall,k:'hall',x:90,y:600,c:NX*1.1},{n:HX.tables+' 1-2',k:'tables',x:90,y:710,c:NX*1.3},{n:HX.cleaner,k:'cleaner',x:190,y:860,c:NX*1.7},
+ {n:HX.tables+' 3-4',k:'tables',x:255,y:760,c:NX*2.1},{n:HX.helper+' 4',k:'helper',x:30,y:240,c:NX*2.6},{n:HX.tables+' 5-6',k:'tables',x:90,y:810,c:NX*3.2},
+ {n:HX.helper+' 5',k:'helper',x:30,y:240,c:NX*4},{...G.unl[G.unl.length-1],c:NX*5}];
 const padCost=()=>UNL[S.un].c*mult();
 const name=(i=S.idx)=>G.names[i]||(G.extraName+' '+(i-G.names.length+2));
 // finished branches keep earning on their own; investing in one adds its base rate again
@@ -58,15 +65,16 @@ const OLD=G.olds||(G.unit==='Filial'?['Minhas filiais','sozinhas','suas filiais'
 const passive=()=>{let r=0;for(let i=0;i<S.idx;i++)r+=brRate(i);return r};
 
 // ---------- world ----------
-let P,st,dock,F,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
+let P,st,dock,F,tables,diners,cleaner,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
 const mkSt=x=>({x,n:0,t:0,pop:0,b:0});
 const mkHelper=()=>({x:30,y:240,c:0,t:0,b:0,m:'get',o:null,d:null,face:1,col:['#3b82c4','#8a4fd1','#2e9e5b'][helpers.length%3]});
-function apply(u){({st:()=>st.push(mkSt(u.x)),helper:()=>helpers.push(mkHelper()),staff:()=>F.staff=1,boost:()=>F.boost=1,lane:()=>F.lane={n:0,pop:0,fly:0},deco:()=>F.deco=1})[u.k]()}
+function apply(u){({st:()=>st.push(mkSt(u.x)),helper:()=>helpers.push(mkHelper()),staff:()=>F.staff=1,boost:()=>F.boost=1,lane:()=>F.lane={n:0,pop:0,fly:0},deco:()=>F.deco=1,hall:()=>F.hall=1,
+ tables:()=>{for(let i=0;i<2;i++){const[x,y]=TABLES[tables.length];tables.push({x,y,st:'free',tip:0,c:0,b:0})}},cleaner:()=>cleaner={x:190,y:860,t:0,face:1,tg:null}})[u.k]()}
 function build(){
  P={x:140,y:260,c:0,t:0,face:1};st=[mkSt(55)];dock={n:0,pop:0};F={staff:0,boost:0,deco:0,lane:null};
- custs=[];vehs=[];helpers=[];piles=[{x:262,y:355,v:0},{x:300,y:520,v:0}];fl=[];parts=[];spawnT=1;vehT=3;
+ tables=[];diners=[];cleaner=null;custs=[];vehs=[];helpers=[];piles=[{x:262,y:355,v:0},{x:300,y:520,v:0}];fl=[];parts=[];spawnT=1;vehT=3;
  for(let i=0;i<S.un;i++)apply(UNL[i]);
- for(const o of[...st,...helpers])o.b=1;P.fly=0;dock.fly=0;
+ for(const o of[...st,...helpers,...tables])o.b=1;P.fly=0;dock.fly=0;
  $('nm').textContent=name();sub();bar();
 }
 function bar(){const u=UNL[S.un],n=UNL.length;$('barf').style.width=(S.un/(n-1)*100)+'%';$('barl').textContent=`${S.un}/${n-1} · próximo: ${u.n}`}
@@ -88,7 +96,7 @@ const ro=new ResizeObserver(resize);ro.observe(cv);
 // ---------- helpers ----------
 const near=(a,x,y,r)=>Math.hypot(a.x-x,a.y-y)<r;
 function mv(o,tx,ty,sp,dt){const dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy);if(d<3)return true;const s=Math.min(d,sp*dt);o.x+=dx/d*s;o.y+=dy/d*s;if(Math.abs(dx)>1)o.face=Math.sign(dx);return false}
-const blocked=(x,y)=>x<14||x>(F.lane?318:346)||y<130||y>628||(x>32&&x<238&&y>332&&y<378)||(F.boost&&x>22&&x<128&&y>500&&y<570);
+const blocked=(x,y)=>x<14||x>(F.lane?318:346)||y<130||y>(F.hall?H:HALL)-12||tables.some(t=>Math.abs(x-t.x)<24&&Math.abs(y-t.y)<12)||(x>32&&x<238&&y>332&&y<378)||(F.boost&&x>22&&x<128&&y>500&&y<570);
 const staffed=()=>F.staff||near(P,180,318,30);
 const fly=(x,y,s,c)=>fl.push({x,y,s,c,t:1});
 let tt=0;function toast(s){const t=$('to');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
@@ -139,24 +147,24 @@ function step(dt){
     h.d=lane&&F.lane.n<40||(!lane&&dock.n>=40&&F.lane)?{x:300,y:460+off,s:F.lane}:{x:70+off,y:322,s:dock}}
    if(mv(h,h.d.x,h.d.y,hspd(),dt)&&h.t>.15){if(h.c>0&&h.d.s.n<40){const f=hTop(h)(),d=h.d;h.c--;d.s.n++;d.s.pop=1;h.t=0;flyIt(f.x,f.y,d.s,d.s===dock?()=>topOf(70,G.dockY,dock.n):()=>topOf(304,470,F.lane.n))}if(!h.c){h.m='get';h.d=null}}}});
  // walk-in customers
- if((spawnT-=dt)<0){spawnT=(F.boost?2:3.4)*(.7+Math.random()*.6);if(custs.filter(c=>!c.out).length<(F.boost?G.qMax[1]:G.qMax[0]))
-  custs.push({x:180,y:700,want:1+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,face:1,col:`hsl(${Math.random()*360|0} 60% 55%)`,v:Math.random()})}
+ if((spawnT-=dt)<0){spawnT=(F.boost?2:3.4)/(1+tables.length*.08)*(.7+Math.random()*.6);if(custs.filter(c=>!c.out).length<(F.boost?G.qMax[1]:G.qMax[0])+(F.hall?2:0))
+  custs.push({x:180,y:H+60,want:1+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,face:1,col:`hsl(${Math.random()*360|0} 60% 55%)`,v:Math.random()})}
  let qi=0;
  for(const c of custs){
-  if(c.out){if(mv(c,180,720,G.cSpeed,dt))c.gone=1;continue}
+  if(c.out){if(mv(c,180,H+80,G.cSpeed,dt))c.gone=1;continue}
   const at=mv(c,180,G.qY+qi*G.qGap,G.cSpeed,dt);
   if(qi===0&&at&&staffed()&&dock.n>0&&(c.t+=dt)>(F.staff?serveT():.3)){c.t=0;{const f=topOf(70,G.dockY,dock.n);flyIt(f.x,f.y,c,()=>({x:c.x,y:c.y-30}))}dock.n--;c.got++;
-   if(c.got>=c.want){const v=price()*c.want*(F.boost?1.2:1);piles[0].v+=v;secInc+=v;c.out=1;c.j=.001;fly(c.x,c.y-50,G.happy,'#fff');SFX.sell()}}
+   if(c.got>=c.want){const v=price()*c.want*(F.boost?1.2:1);piles[0].v+=v;secInc+=v;c.out=1;c.j=.001;fly(c.x,c.y-50,G.happy,'#fff');SFX.sell();seat(c,c.want)}}
   qi++}
  custs=custs.filter(c=>!c.gone);
  // side lane vehicles
  if(F.lane){
-  if((vehT-=dt)<0){vehT=5+Math.random()*3;if(vehs.filter(c=>!c.out).length<G.lane.max)vehs.push({y:720,want:G.lane.want+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,col:`hsl(${Math.random()*360|0} 60% 48%)`})}
+  if((vehT-=dt)<0){vehT=5+Math.random()*3;if(vehs.filter(c=>!c.out).length<G.lane.max)vehs.push({y:H+60,want:G.lane.want+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,col:`hsl(${Math.random()*360|0} 60% 48%)`})}
   let ci=0;
   for(const c of vehs){
    if(c.out){c.y-=150*dt;if(c.y<-80)c.gone=1;continue}
    const ty=460+ci*G.lane.gap,d=ty-c.y;c.y+=Math.sign(d)*Math.min(Math.abs(d),120*dt);
-   if(ci===0&&Math.abs(d)<2&&F.lane.n>0&&(c.t+=dt)>.35){c.t=0;F.lane.n--;c.got++;if(c.got>=c.want){const v=price()*c.want*2;piles[1].v+=v;secInc+=v;c.out=1;SFX.sell()}}
+   if(ci===0&&Math.abs(d)<2&&F.lane.n>0&&(c.t+=dt)>.35){c.t=0;F.lane.n--;c.got++;if(c.got>=c.want){const v=price()*c.want*2;piles[1].v+=v;secInc+=v;c.out=1;SFX.sell();if(!HX.dinerIsCustomer)seat({x:330,y:c.y,col:`hsl(${Math.random()*360|0} 50% 45%)`,v:Math.random()},c.want)}}
    ci++}
   vehs=vehs.filter(c=>!c.gone)}
  // automated income rate, used for offline earnings
@@ -164,6 +172,7 @@ function step(dt){
  for(const f of fl){f.t-=dt;f.y-=30*dt}fl=fl.filter(f=>f.t>0);
  for(const p of parts){p.t-=dt;if(p.it&&p.t<=0&&!p.done){p.done=1;p.obj.fly--}if(p.vx!==undefined){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=380*dt}}parts=parts.filter(p=>p.t>0);
  shake=Math.max(0,shake-dt);
+ stepHall(dt);
  for(const o of[...st,...helpers])o.b=Math.min(1,o.b+dt*2.5);
  for(const c of custs)if(c.j)c.j=Math.min(1,c.j+dt*2.2);
  if(P.walk&&(P.dt=(P.dt||0)+dt)>.11){P.dt=0;parts.push({dust:1,x:P.x-P.face*6,y:P.y,t:.45})}
@@ -171,11 +180,28 @@ function step(dt){
 }
 
 // where the guide arrow points
+// a served customer (or a driver) takes a free table if there is one, else leaves with the order
+function seat(c,want){const t=tables.find(t=>t.st==='free'&&t.b>=1);if(!t)return;t.st='busy';
+ diners.push({x:c.x,y:c.y,col:c.col,v:c.v,face:1,t,eat:3+Math.random()*3,want});if(HX.dinerIsCustomer)c.gone=1}
+function stepHall(dt){
+ for(const t of tables)t.b=Math.min(1,t.b+dt*2.5);
+ for(const d of diners){
+  if(d.t){if(mv(d,d.t.x+22,d.t.y+2,G.cSpeed,dt)){d.face=-1;d.sit=1;if((d.eat-=dt)<0){d.t.st='dirty';d.t.tip+=price()*d.want*.5;d.t=null;d.sit=0}}}
+  else if(mv(d,180,H+80,G.cSpeed,dt))d.gone=1}
+ diners=diners.filter(d=>!d.gone);
+ // cleaning: player stands by a dirty table, or the cleaner walks to one
+ const clean=t=>{t.st='free';t.c=0;if(t.tip>0){S.money+=t.tip;fly(t.x,t.y-24,'+'+fmt(t.tip),'#ffe066');coinsTo(t.x,t.y);bump();SFX.cash();t.tip=0}else SFX.drop()};
+ for(const t of tables)if(t.st==='dirty'&&near(P,t.x,t.y,34)){if((t.c+=dt)>.5)clean(t)}else if(t.st!=='dirty')t.c=0;
+ if(cleaner){const c=cleaner;c.t+=dt;
+  if(!c.tg||c.tg.st!=='dirty')c.tg=tables.find(t=>t.st==='dirty')||null;
+  if(c.tg){if(mv(c,c.tg.x,c.tg.y+18,hspd(),dt)&&(c.t>.8)){clean(c.tg);c.tg=null;c.t=0}}else{mv(c,190,860,hspd(),dt);c.t=0}}
+}
 function goal(){
  const pd=UNL[S.un];
  if(pd&&S.money>=padCost()-S.paid)return pd;
  if(P.c>0)return F.lane&&F.lane.n<dock.n?{x:300,y:460}:{x:70,y:322};
  const p=piles.find(p=>p.v>0);if(p)return p;
+ if(!cleaner){const t=tables.find(t=>t.st==='dirty');if(t)return{x:t.x,y:t.y+18}}
  if(!F.staff&&dock.n>0&&custs.some(c=>!c.out))return{x:180,y:318};
  const o=st.reduce((a,b)=>b.n>a.n?b:a);return o.n>0?{x:o.x,y:140}:null;
 }
@@ -216,12 +242,24 @@ function pile(p){const n=Math.min(12,2+Math.log10(p.v/price()+1)*5|0);
   if(G.money==='coin'){cx.fillStyle='#c99a1a';ell(bx,by+1.5,7,3.5);cx.fill();cx.fillStyle='#ffd34a';ell(bx,by,7,3.5);cx.fill()}
   else{cx.fillStyle='#2e7d32';rr(bx-8,by-3,16,8,2);cx.fill();cx.fillStyle='#5cbf60';rr(bx-8,by-5,16,8,2);cx.fill();cx.fillStyle='#d6b25a';cx.fillRect(bx-1,by-5,2,8)}}}
 
-let perf=0;const E={rr,ell,label,stack,guy,floor,get cx(){return cx},get perf(){return perf},get S(){return S},get F(){return F},W,H};
+let perf=0;const E={rr,ell,label,stack,guy,floor,get cx(){return cx},get perf(){return perf},get S(){return S},get F(){return F},W,H,HALL};
 function draw(){
  cx.setTransform(1,0,0,1,0,0);E.fc=G.floors[S.idx%G.floors.length];cx.fillStyle=E.fc[1];cx.fillRect(0,0,cv.width,cv.height);
  const sx=shake?(Math.random()-.5)*8*shake/.35:0,sy=shake?(Math.random()-.5)*8*shake/.35:0;
  cx.setTransform(dpr*sc,0,0,dpr*sc,dpr*(ox+sx*sc),dpr*(oy+sy*sc));
   G.back(E);
+ if(!F.hall){cx.fillStyle='rgba(60,50,40,.55)';cx.fillRect(0,HALL,F.lane?330:W,H-HALL);
+  for(let x=-40;x<W;x+=40){cx.fillStyle='#ffcf2e';cx.beginPath();cx.moveTo(x,HALL);cx.lineTo(x+20,HALL);cx.lineTo(x+32,HALL+12);cx.lineTo(x+12,HALL+12);cx.fill()}
+  label('Em obras',W/2-15,HALL+120,22,'#ffcf2e');label(HX.hall+' em breve',W/2-15,HALL+146,13)}
+ else{cx.fillStyle='rgba(0,0,0,.12)';cx.fillRect(0,HALL-2,F.lane?330:W,4)}
+ for(const t of tables){const e=Math.max(.01,back(t.b,1));cx.save();cx.translate(t.x,t.y);cx.scale(e,e);
+  cx.fillStyle='rgba(0,0,0,.2)';ell(2,8,24,9);cx.fill();cx.fillStyle='#7a5a3a';for(const sx of[-22,22]){rr(sx-6,-4,12,12,4);cx.fill()}
+  cx.fillStyle=HX.tableCol;ell(0,0,20,12);cx.fill();cx.fillStyle='rgba(255,255,255,.25)';ell(-4,-3,12,6);cx.fill();
+  if(t.st==='dirty'){cx.fillStyle='#fff';ell(-6,-1,6,3.5);cx.fill();ell(6,1,6,3.5);cx.fill();cx.fillStyle='#b5713d';for(const[a,b]of[[-7,-1],[5,1],[8,0],[-4,0]]){cx.fillRect(a,b,1.8,1.8)}
+   if(t.tip>0){cx.fillStyle='#ffd34a';ell(0,-6,5,2.5);cx.fill()}
+   cx.fillStyle='#333';const fy=Math.sin(perf/90+t.x)*3;cx.fillRect(-2+Math.cos(perf/120)*6,-14+fy,2,2)}
+  cx.restore();
+  if(t.st==='dirty'&&!cleaner){cx.strokeStyle='#fff';cx.lineWidth=2.5;cx.beginPath();cx.arc(t.x,t.y,26,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,t.c/.5));cx.stroke()}}
  if(F.lane){stack(304,470,F.lane.n-F.lane.fly,F.lane.pop);label(G.laneName,300,G.laneLabelY,12)}
  for(const x of OX){const o=st.find(o=>o.x===x);if(!o)continue;{const e=Math.max(.01,back(o.b,1));cx.save();cx.translate(x,124);cx.scale(e,e);cx.translate(-x,-124);G.station(E,o);cx.restore()}
   cx.fillStyle='#0006';rr(x-20,126,40,6,3);cx.fill();cx.fillStyle=G.barCol;rr(x-20,126,40*Math.min(1,o.t/prodT()),6,3);cx.fill();
@@ -234,7 +272,9 @@ function draw(){
  G.dock(E);stack(70,G.dockY,dock.n-dock.fly,dock.pop);label(G.dockName,70,300,12);
  if(!F.staff){label(G.regName,180,290,12);cx.strokeStyle=staffed()?'#3cb371':'#fff9';cx.lineWidth=2.5;cx.setLineDash([4,4]);cx.beginPath();cx.arc(180,316,22,0,7);cx.stroke();cx.setLineDash([])}
  for(const p of piles)if(p.v>0)pile(p);
- const ppl=[...custs.map(c=>({y:c.y,f:()=>{const jy=c.j?Math.sin(c.j*Math.PI)*12:0;cx.save();cx.translate(0,-jy);G.customer(E,{...c,got:c.got-(c.fly||0)});cx.restore();if(!c.out&&c.y<620)bubble(c.x+G.bub[0],c.y+G.bub[1],c.want-c.got)}})),
+ const ppl=[...diners.map(d=>({y:d.y,f:()=>{guy(d.x,d.y,d.col,{t:d.v<.5?'hair':'cap',c:d.v<.25?'#3a2a1a':d.v<.5?'#c9852e':'#2b4a8b'},0,d.face,!d.sit)}})),
+  ...(cleaner?[{y:cleaner.y,f:()=>{guy(cleaner.x,cleaner.y,'#7d8a96',{t:'cap',c:'#4a5560'},0,cleaner.face,1);cx.fillStyle='#c9a46b';cx.fillRect(cleaner.x+10,cleaner.y-30,2,26);cx.fillStyle='#e8d48a';rr(cleaner.x+6,cleaner.y-6,10,6,2);cx.fill()}}]:[]),
+  ...custs.map(c=>({y:c.y,f:()=>{const jy=c.j?Math.sin(c.j*Math.PI)*12:0;cx.save();cx.translate(0,-jy);G.customer(E,{...c,got:c.got-(c.fly||0)});cx.restore();if(!c.out&&c.y<620)bubble(c.x+G.bub[0],c.y+G.bub[1],c.want-c.got)}})),
   ...helpers.map(h=>({y:h.y,f:()=>{const e=Math.max(.01,back(h.b,1));cx.save();cx.translate(h.x,h.y);cx.scale(e,e);cx.translate(-h.x,-h.y);guy(h.x,h.y,h.col,{t:G.helperHat,c:h.col},h.c-(h.fly||0),h.face,1);cx.restore()}})),
   {y:P.y,f:()=>guy(P.x,P.y,G.player.shirt,G.player.hat,P.c-P.fly,P.face,P.walk)}];
  if(F.staff)ppl.push({y:318,f:()=>guy(180,318,G.staff.shirt,G.staff.hat,0,1,0)});

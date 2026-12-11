@@ -23,6 +23,7 @@ body{padding-top:env(safe-area-inset-top)}
 window.GAME={
  key:'granja-feliz-v1',font:'Fredoka,sans-serif',money:'coin',unit:'Sítio',items:'ovos',item1:'ovo',
  olds:['Meus sítios','sozinhos','seus sítios antigos'],
+ hall:{hall:'Área de piquenique',tables:'Mesas',cleaner:'Faxineira',tableCol:'#d08a50'},
  aria:'Sítio da granja. Arraste ou use as setas para andar.',hint:'Arraste para andar · siga a seta branca',
  names:['Sítio Pequeno','Vale Verde','Colina do Sol','Fazenda do Rio','Serra Azul','Campo de Girassóis','Vila das Pedras','Planalto Dourado','Ilha das Galinhas','Granja Espacial'],
  extraName:'Sítio Estelar',
@@ -44,7 +45,7 @@ window.GAME={
   floor()
   cx.fillStyle='#ffffff22';for(const[x,y]of[[40,230],[280,300],[120,560],[300,600],[200,250],[60,380]]){for(const d of[-3,0,3]){cx.fillRect(x+d,y-4+Math.abs(d),2,6)}}
   // dirt path from the gate to the stand
-  cx.fillStyle='#c9a46b';rr(160,380,40,260,14);cx.fill();
+  cx.fillStyle='#c9a46b';rr(160,380,40,H-380,14);cx.fill();
   const g=cx.createLinearGradient(0,0,0,64);g.addColorStop(0,'#7cc6f2');g.addColorStop(1,'#d4efff');cx.fillStyle=g;cx.fillRect(0,0,W,64);
   cx.fillStyle='#ffe066';cx.beginPath();cx.arc(300,22,12,0,7);cx.fill();
   cx.fillStyle='#fff';for(const[x,y]of[[60,20],[180,30]]){const o=(perf/90)%(W+80);const cx0=(x+o)%(W+80)-40;ell(cx0,y,18,7);cx.fill();ell(cx0+12,y-4,12,6);cx.fill()}

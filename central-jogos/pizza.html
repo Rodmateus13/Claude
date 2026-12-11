@@ -22,6 +22,7 @@ body{padding-top:env(safe-area-inset-top)}
 <script>
 window.GAME={
  key:'forno-infinito-v1',font:'"Baloo 2",sans-serif',money:'coin',unit:'Filial',items:'pizzas',item1:'pizza',
+ hall:{hall:'Salão de mesas',tables:'Mesas',cleaner:'Faxineiro'},
  aria:'Salão da pizzaria. Arraste ou use as setas para andar.',hint:'Arraste para andar · siga a seta branca',
  names:['Cantina do Bairro','Esquina Central','Quiosque da Praia','Praça do Shopping','Terminal do Aeroporto','Torre Gourmet','Navio de Cruzeiro','Estação Orbital','Base Lunar','Colônia de Marte'],
  extraName:'Filial Galáctica',
@@ -34,7 +35,7 @@ window.GAME={
  player:{shirt:'#1f8a70',hat:{t:'chef'}},staff:{shirt:'#e07b1f',hat:{t:'cap',c:'#e07b1f'}},helperHat:'cap',
  confetti:['#e0432f','#ffcf4a','#2e8b47','#fff'],
  unl:[{n:'Forno 2',k:'st',x:135,y:140,c:30},{n:'Ajudante',k:'helper',x:30,y:240,c:70},{n:'Caixa',k:'staff',x:250,y:290,c:120},
-  {n:'Mesas',k:'boost',x:70,y:470,c:200},{n:'Forno 3',k:'st',x:215,y:140,c:320},{n:'Drive-thru',k:'lane',x:290,y:400,c:500},
+  {n:'Mesas externas',k:'boost',x:70,y:470,c:200},{n:'Forno 3',k:'st',x:215,y:140,c:320},{n:'Drive-thru',k:'lane',x:290,y:400,c:500},
   {n:'Ajudante 2',k:'helper',x:30,y:240,c:800},{n:'Forno 4',k:'st',x:295,y:140,c:1100},{n:'Decoração',k:'deco',x:90,y:600,c:1600},
   {n:'Ajudante 3',k:'helper',x:30,y:240,c:2200},{n:'Nova filial!',k:'next',x:270,y:600,c:3500}],
  item({cx,ell},x,y,top){cx.fillStyle='#b8702a';ell(x,y+1.5,13,6);cx.fill();cx.fillStyle='#e3a24f';ell(x,y,13,6);cx.fill();
@@ -44,7 +45,7 @@ window.GAME={
   cx.fillStyle='#8c3b2a';cx.fillRect(0,0,W,64);cx.fillStyle='#a84a35';for(let x=0;x<W;x+=24)for(let y=0;y<60;y+=12)cx.fillRect(x+((y/12)%2?12:0),y,22,10);
   cx.fillStyle='#5c2418';cx.fillRect(0,60,W,6);
   cx.fillStyle='#fff8';rr(110,14,140,32,8);cx.fill();label('PIZZARIA',180,37,18,'#e0432f');
-  cx.fillStyle='#6b4a2b';cx.fillRect(150,630,60,10);
+  cx.fillStyle='#6b4a2b';cx.fillRect(150,H-10,60,10);
   if(F.lane){cx.fillStyle='#3d3f45';cx.fillRect(330,0,30,H);cx.fillStyle='#f5d34a';for(let y=0;y<H;y+=40)cx.fillRect(344,y,2,20);cx.fillStyle='#7a7d86';cx.fillRect(322,430,10,60)}
   if(F.boost)for(const[x,y]of[[50,520],[100,545]]){cx.fillStyle='#0002';ell(x,y+8,20,7);cx.fill();cx.fillStyle='#c98a4b';ell(x,y,20,12);cx.fill();cx.fillStyle='#fff';ell(x,y-1,14,8);cx.fill();cx.fillStyle='#e0432f';for(let i=-12;i<14;i+=6)cx.fillRect(x+i,y-7,3,14)}
   if(F.deco){for(const x of[20,312]){if(F.lane&&x>300)continue;cx.fillStyle='#2e7d4a';cx.beginPath();cx.arc(x,92,12,0,7);cx.fill();cx.fillStyle='#7a4a2a';rr(x-8,100,16,14,3);cx.fill()}cx.fillStyle='#ffd25e';for(let x=10;x<W;x+=22){cx.beginPath();cx.arc(x,70,3,0,7);cx.fill()}}},
