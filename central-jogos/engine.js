@@ -18,7 +18,7 @@ document.body.insertAdjacentHTML('afterbegin',`
 const $=id=>document.getElementById(id);
 
 // ---------- save ----------
-let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0,hspd:0,hcap:0},rate:0,last:0,mute:0,br:[]};
+let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0,hspd:0,hcap:0,obatch:0,ocap:0},rate:0,last:0,mute:0,br:[]};
 try{const s=JSON.parse(localStorage.getItem(G.key));if(s)S={...S,...s,up:{...S.up,...s.up}}}catch(e){}
 // remote copy: through the hub's db when opened inside it, else directly; never written before the first read answers
 const inHub=window.parent!==window,remote={ok:false,last:''};
@@ -52,7 +52,9 @@ const hspd=()=>80*(1+.1*S.up.hspd),serveT=()=>.3/(1+.08*S.up.hspd);
 const pspd=()=>110*(1+.08*S.up.spd);
 const upCost=k=>Math.ceil(G.upBase*1.65**S.up[k]*(1+S.idx*.5));
 const UPS=[['spd',l=>`Velocidade +${l*8}%`,20],['cap',l=>`Carrega ${4+l} ${G.items}`,26],['oven',()=>`Produz 1 a cada ${prodT().toFixed(1)}s`,20],['price',l=>`Preço +${l*20}%`,999],['pat',l=>`Pedidos de até ${3+l} ${G.items}`,12],
- ['hspd',l=>`Equipe ${l*10}% mais rápida, atendimento ${l*8}% mais rápido`,20],['hcap',()=>`Cada ajudante carrega ${hcap()} ${G.items}`,20]];
+ ['hspd',l=>`Equipe ${l*10}% mais rápida, atendimento ${l*8}% mais rápido`,20],['hcap',()=>`Cada ajudante carrega ${hcap()} ${G.items}`,20],
+ ['obatch',l=>`Produz ${1+l} por vez em cada estação`,9],['ocap',()=>`Cada estação guarda até ${ocap()}`,25]];
+const ocap=()=>8+4*S.up.ocap;
 const NX=G.unl[G.unl.length-1].c;
 const UNL=[...G.unl.slice(0,-1),
  {n:'Pedidos',k:'orders',x:262,y:236,c:NX*.9},{n:HX.hall,k:'hall',x:90,y:600,c:NX*1.1},{n:HX.tables+' 1-2',k:'tables',x:90,y:710,c:NX*1.3},{n:HX.cleaner,k:'cleaner',x:190,y:860,c:NX*1.7},
@@ -132,7 +134,7 @@ function step(dt){
   if(S.paid>=c){S.paid=0;SFX.unlock();shake=.35;burst(pd.x,pd.y,50,G.confetti);
    if(pd.k==='next'){S.idx++;S.un=0;build();toast('Bem-vindo a '+name()+'!')}else{S.un++;apply(pd);toast(pd.n+' desbloqueado!');bar()}
    save(1)}}
- for(const o of st){o.pop=Math.max(0,o.pop-dt*5);if(o.n<8&&(o.t+=dt)>prodT()){o.t=0;o.n++;o.pop=1}}
+ for(const o of st){o.pop=Math.max(0,o.pop-dt*5);if(o.n<ocap()&&(o.t+=dt)>prodT()){o.t=0;o.n=Math.min(ocap(),o.n+1+S.up.obatch);o.pop=1}}
  dock.pop=Math.max(0,dock.pop-dt*5);if(F.lane)F.lane.pop=Math.max(0,F.lane.pop-dt*5);
  // each helper claims its own station and, with a side lane, odd helpers keep the lane stocked
  helpers.forEach((h,i)=>{
@@ -275,7 +277,7 @@ function draw(){
  if(F.lane){stack(304,470,F.lane.n-F.lane.fly,F.lane.pop);label(G.laneName,300,G.laneLabelY,12)}
  for(const x of OX){const o=st.find(o=>o.x===x);if(!o)continue;{const e=Math.max(.01,back(o.b,1));cx.save();cx.translate(x,124);cx.scale(e,e);cx.translate(-x,-124);G.station(E,o);cx.restore()}
   cx.fillStyle='#0006';rr(x-20,126,40,6,3);cx.fill();cx.fillStyle=G.barCol;rr(x-20,126,40*Math.min(1,o.t/prodT()),6,3);cx.fill();
-  stack(x,G.stY,o.n,o.pop);if(o.n>=8)label('MÁX',x+26,G.stY-8,10,'#ffe066')}
+  stack(x,G.stY,o.n,o.pop);if(o.n>=ocap())label('MÁX',x+26,G.stY-8,10,'#ffe066')}
  const pd=UNL[S.un];
  if(pd){const c=padCost(),p=S.paid/c,ok=S.money>=c-S.paid,pul=1+(ok?.07:.03)*Math.sin(perf/150);
   cx.save();cx.translate(pd.x,pd.y);cx.scale(pul,pul);cx.fillStyle='#0005';rr(-27,-21,54,42,9);cx.fill();cx.fillStyle='#3cb371';rr(-27,21-42*p,54,42*p,9);cx.fill();
