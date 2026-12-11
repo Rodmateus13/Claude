@@ -136,7 +136,8 @@ function step(dt){
  if(joy){const l=Math.hypot(joy.dx,joy.dy);if(l>6){vx=joy.dx/Math.max(l,40);vy=joy.dy/Math.max(l,40)}}
  const l=Math.hypot(vx,vy);if(l>1){vx/=l;vy/=l}
  const sp=pspd()*dt,nx=P.x+vx*sp,ny=P.y+vy*sp;
- if(!blocked(nx,P.y))P.x=nx;if(!blocked(P.x,ny))P.y=ny;if(vx)P.face=Math.sign(vx);
+ const stuck=blocked(P.x,P.y); // a table built on top of the player must not trap them
+ if(stuck||!blocked(nx,P.y))P.x=nx;if(stuck||!blocked(P.x,ny))P.y=ny;if(vx)P.face=Math.sign(vx);
  P.walk=l>.1;P.t+=dt;
  for(const o of st)if(near(P,o.x,140,30)&&o.n>0&&P.c<pcap()&&P.t>.11){const f=topOf(o.x,G.stY,o.n);o.n--;P.c++;P.t=0;SFX.pick(P.c);flyIt(f.x,f.y,P,pTop)}
  if(P.c>0&&P.t>.09){
