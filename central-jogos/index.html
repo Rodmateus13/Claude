@@ -76,7 +76,7 @@ h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 6px;font-weight:80
         <g><ellipse cx="220" cy="160" rx="22" ry="16" fill="#fff"/><circle cx="238" cy="140" r="10" fill="#fff"/><circle cx="238" cy="131" r="4" fill="#e23b2e"/><path d="M247 139l8 3-8 3z" fill="#f5a623"/><circle cx="240" cy="138" r="1.8" fill="#111"/></g>
         <g fill="#fff6e6" stroke="#d9b98a" stroke-width="2"><ellipse cx="280" cy="176" rx="10" ry="13"/><ellipse cx="298" cy="180" rx="10" ry="13"/></g>
       </svg>
-      <div class="info"><b>Granja Feliz</b><span>Cuide das galinhas e venda ovos, de sítio em sítio.</span><em class="prog" id="p-farm">Novo jogo</em></div>
+      <div class="info"><b>Granja Feliz</b><span>Plante, colha e entregue pedidos. Estações, chuva e corvos!</span><em class="prog" id="p-farm">Novo jogo</em></div>
     </button>
     <button class="cart" data-g="shopping.html" style="--c:#5b3fc4;--s:#2a1d66">
       <svg viewBox="0 0 320 200" aria-hidden="true">
@@ -100,7 +100,7 @@ h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 6px;font-weight:80
 {
 function fmt(n){if(n<1000)return String(Math.floor(n));const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return (n<100?n.toFixed(1).replace(/\.0$/,''):Math.floor(n))+u[i]}
 function prog(){
- for(const[id,key,word]of[['p-pizza','forno-infinito-v1','Filial'],['p-oil','ouro-negro-v1','Campo'],['p-farm','granja-feliz-v1','Sítio'],['p-mall','mega-shopping-v1','Shopping']]){
+ for(const[id,key,word]of[['p-pizza','forno-infinito-v1','Filial'],['p-oil','ouro-negro-v1','Campo'],['p-farm','granja-feliz-v2','Nível'],['p-mall','mega-shopping-v1','Shopping']]){
   let s=null;try{s=JSON.parse(saved[key]||localStorage.getItem(key))}catch(e){}
   document.getElementById(id).textContent=s?`${word} ${s.idx+1} · ${fmt(s.money)} em caixa`:'Novo jogo'}}
 const play=document.getElementById('play'),fr=document.getElementById('fr');
@@ -109,7 +109,7 @@ function close(){fr.src='about:blank';play.classList.remove('on');setTimeout(pro
 document.querySelectorAll('.cart').forEach(b=>b.onclick=()=>open(b.dataset.g));
 // the hub owns the db connection; games inside the frame load and save through it
 const saved={},loads={};
-const KEYS=['forno-infinito-v1','ouro-negro-v1','granja-feliz-v1','mega-shopping-v1'];
+const KEYS=['forno-infinito-v1','ouro-negro-v1','granja-feliz-v2','mega-shopping-v1'];
 for(const k of KEYS)loads[k]=Cloud.load(k).then(r=>{if(r.ok&&r.s)saved[k]=r.s;return r});
 Promise.all(Object.values(loads)).then(prog);
 addEventListener('message',async e=>{const m=e.data;if(e.source!==fr.contentWindow||!m)return;if(m.t==='close')return close();if(!KEYS.includes(m.k))return;

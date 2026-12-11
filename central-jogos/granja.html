@@ -4,80 +4,262 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Granja Feliz</title>
-<meta name="claude:search" content="Jogo idle de fazenda em que você anda pelo sítio, recolhe ovos dos galinheiros e abastece a barraca da feira para os moradores. Gaste em quadrados de desbloqueio para abrir galinheiros, contratar ajudantes, vendedor, celeiro, estrada de caminhões e moinho, e depois compre sítios novos cada vez mais lucrativos. Tem som, seta guia e ganhos enquanto você está fora.">
+<meta name="claude:search" content="Jogo de fazenda em que você planta, rega e colhe arrastando o dedo pela lavoura. Tem estações do ano, dia e noite, chuva, corvos ladrões, colheita dourada, galinhas, vacas e abelhas que transformam a colheita em ovos, leite e mel, e caminhões com pedidos para entregar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="engine.css">
 <style>
 /* VOICE: rural, ensolarado, fofo
-   IDEA: um sítio visto do alto numa manhã de sol
-   PICTURE: o sítio em canvas, galinhas ciscando, barraca de feira, moinho girando
+   IDEA: uma fazenda viva que muda com as estações
+   PICTURE: canteiros vistos do alto, bichos nos cercados, caminhões levando pedidos
    COLOUR and TYPE: verde capim dominante, vermelho celeiro de destaque, amarelo gema; Fredoka
-   LAYOUT: barra fina no topo com progresso, sítio ocupando o resto, painéis subindo de baixo */
+   LAYOUT: topo com dinheiro e nível, fazenda no meio, pedidos e sementes embaixo */
 :root{color-scheme:light dark;--bg:light-dark(#3f8f3a,#1c4419);--acc:#c8402e;--acc-s:#7e2116;--acc-ink:#fff;--card:light-dark(#fffbef,#1f281c);--cink:light-dark(#2b2414,#f2eedf);--font:Fredoka,system-ui,sans-serif}
 body{padding-top:env(safe-area-inset-top)}
+.dock{padding:6px max(3vw,10px) calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;background:#0003}
+.ords{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ord{all:unset;cursor:pointer;background:var(--card);color:var(--cink);border-radius:12px;padding:5px 6px;font-size:14px;line-height:1.2;box-shadow:0 3px #0004;position:relative;min-height:52px}
+.ord .it{display:flex;flex-wrap:wrap;gap:2px 6px;font-weight:700;padding-right:14px}.ord .it s{text-decoration:none;opacity:.45}
+.ord .rw{display:block;font-weight:800;color:#2e7d32;margin-top:2px}
+.ord.ok{outline:3px solid #3cb371}.ord.ok .rw::after{content:' · Entregar!'}
+.ord .x{all:unset;position:absolute;top:2px;right:5px;font-size:14px;opacity:.55;padding:2px 4px;cursor:pointer}
+.ord.no{animation:no .3s}@keyframes no{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.seeds{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.seeds::-webkit-scrollbar{display:none}
+.seed{flex:none;min-width:62px;min-height:54px;padding:2px 6px;background:#fff3;box-shadow:0 3px #0004;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-size:12px}
+.seed i{font-style:normal;font-size:22px}.seed.on{background:#ffd447;color:#3b2a00;box-shadow:0 3px #b38f00}
+.seed.barn{background:var(--acc)}
+.seed:disabled{background:#0003;color:#fffa;box-shadow:none}
+.panel h3{margin:14px 0 0;font-size:18px}
+.inv{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:8px 0}
+.inv div{background:#8881;border-radius:12px;padding:8px;text-align:center;font-weight:700}.inv i{font-style:normal;font-size:26px;display:block}
+.inv small{display:block;opacity:.7;font-weight:500}
 </style>
 </head>
 <body>
-<script>
-window.GAME={
- key:'granja-feliz-v1',font:'Fredoka,sans-serif',money:'coin',unit:'Sítio',items:'ovos',item1:'ovo',
- olds:['Meus sítios','sozinhos','seus sítios antigos'],
- biz:['Padaria Pão Quente','Confeitaria Doce Lar','Mercadinho da Vila','Restaurante Sabor','Hotel Fazenda','Fábrica de Massas'],vanCol:'#3f8f3a',
- hall:{reg2:'Vendedor 2',hall:'Área de piquenique',tables:'Mesas',cleaner:'Faxineira',tableCol:'#d08a50'},
- aria:'Sítio da granja. Arraste ou use as setas para andar.',hint:'Arraste para andar · siga a seta branca',
- names:['Sítio Pequeno','Vale Verde','Colina do Sol','Fazenda do Rio','Serra Azul','Campo de Girassóis','Vila das Pedras','Planalto Dourado','Ilha das Galinhas','Granja Espacial'],
- extraName:'Sítio Estelar',
- floors:[['#8cc65a','#7fba4e'],['#9bcf63','#8dc256'],['#a7c95a','#9abd4e'],['#86b86a','#79ab5e'],['#9cc79a','#8fba8d'],['#b7cf5c','#aac24f'],['#a3b78e','#96aa81'],['#c4c26a','#b7b55d'],['#8fcfb0','#82c2a3'],['#a9a4c9','#9c97bc']],
- ups:{spd:'Botina nova',cap:'Cesto grande',oven:'Ração especial',price:'Ovos caipiras',pat:'Feira cheia',obatch:'Galinhas poedeiras',ocap:'Ninho maior',hspd:'Ajudantes espertos',hcap:'Cestos da equipe'},
- price:6,prodT:3,upBase:45,qMax:[5,7],qY:398,qGap:34,cSpeed:85,bub:[34,-24],happy:'♥',
- stackStep:4,stackMax:18,stY:150,dockY:342,barCol:'#ffd447',
- dockName:'Barraca',regName:'Vender',laneName:'Estrada',laneLabelY:494,
- lane:{max:4,gap:58,want:4,bx:310,by:-36},
- player:{shirt:'#3a6fc4',hat:{t:'straw'}},staff:{shirt:'#c8402e',hat:{t:'straw'}},helperHat:'cap',
- confetti:['#c8402e','#ffd447','#fff','#3a6fc4'],
- unl:[{n:'Galinheiro 2',k:'st',x:135,y:140,c:35},{n:'Ajudante',k:'helper',x:30,y:240,c:80},{n:'Vendedor',k:'staff',x:250,y:290,c:130},
-  {n:'Celeiro',k:'boost',x:70,y:470,c:220},{n:'Galinheiro 3',k:'st',x:215,y:140,c:350},{n:'Estrada',k:'lane',x:290,y:400,c:560},
-  {n:'Ajudante 2',k:'helper',x:30,y:240,c:900},{n:'Galinheiro 4',k:'st',x:295,y:140,c:1250},{n:'Moinho',k:'deco',x:90,y:600,c:1800},
-  {n:'Ajudante 3',k:'helper',x:30,y:240,c:2500},{n:'Novo sítio!',k:'next',x:270,y:600,c:4000}],
- item({cx,ell},x,y,top){cx.fillStyle='#d9b98a';ell(x,y+1,8,5.5);cx.fill();cx.fillStyle='#fff6e6';ell(x,y-.5,7,5);cx.fill();
-  cx.fillStyle='#fff';ell(x-2,y-2,2,1.3);cx.fill()},
- back({floor,cx,rr,ell,fc,F,W,H,perf}){
-  floor()
-  cx.fillStyle='#ffffff22';for(const[x,y]of[[40,230],[280,300],[120,560],[300,600],[200,250],[60,380]]){for(const d of[-3,0,3]){cx.fillRect(x+d,y-4+Math.abs(d),2,6)}}
-  // dirt path from the gate to the stand
-  cx.fillStyle='#c9a46b';rr(160,380,40,H-380,14);cx.fill();
-  const g=cx.createLinearGradient(0,0,0,64);g.addColorStop(0,'#7cc6f2');g.addColorStop(1,'#d4efff');cx.fillStyle=g;cx.fillRect(0,0,W,64);
-  cx.fillStyle='#ffe066';cx.beginPath();cx.arc(300,22,12,0,7);cx.fill();
-  cx.fillStyle='#fff';for(const[x,y]of[[60,20],[180,30]]){const o=(perf/90)%(W+80);const cx0=(x+o)%(W+80)-40;ell(cx0,y,18,7);cx.fill();ell(cx0+12,y-4,12,6);cx.fill()}
-  cx.fillStyle='#5aa84a';cx.beginPath();cx.moveTo(0,64);cx.quadraticCurveTo(90,30,180,58);cx.quadraticCurveTo(270,34,360,60);cx.lineTo(360,64);cx.fill();
-  cx.fillStyle='#8a5a32';cx.fillRect(0,62,W,4);for(let x=6;x<W;x+=24)cx.fillRect(x,54,4,14);
-  if(F.lane){cx.fillStyle='#b08a5a';cx.fillRect(330,0,30,H);cx.fillStyle='#9a774b';for(let y=0;y<H;y+=26)cx.fillRect(338,y,14,3);cx.fillStyle='#8a5a32';cx.fillRect(322,430,10,60)}
-  if(F.boost){cx.fillStyle='#0003';rr(26,512,104,62,6);cx.fill();cx.fillStyle='#c8402e';rr(22,504,104,62,6);cx.fill();cx.fillStyle='#fff';cx.fillRect(22,530,104,4);
-   cx.fillStyle='#7e2116';cx.beginPath();cx.moveTo(18,508);cx.lineTo(74,486);cx.lineTo(130,508);cx.fill();cx.strokeStyle='#fff';cx.lineWidth=3;cx.strokeRect(58,538,32,26);cx.beginPath();cx.moveTo(58,538);cx.lineTo(90,564);cx.moveTo(90,538);cx.lineTo(58,564);cx.stroke()}
-  if(F.deco)for(const x of[22,338]){if(F.lane&&x>300)continue;cx.fillStyle='#e8dcc0';cx.beginPath();cx.moveTo(x-8,122);cx.lineTo(x-5,84);cx.lineTo(x+5,84);cx.lineTo(x+8,122);cx.fill();
-   cx.save();cx.translate(x,86);cx.rotate(perf/600);cx.fillStyle='#8a5a32';for(let i=0;i<4;i++){cx.rotate(Math.PI/2);cx.fillRect(-2,0,4,18);cx.fillStyle='#fff';cx.fillRect(2,4,5,13);cx.fillStyle='#8a5a32'}cx.restore()}},
- station({cx,rr,ell,perf},o){const x=o.x;
-  cx.fillStyle='#0003';rr(x-28,82,58,46,6);cx.fill();
-  cx.fillStyle='#b5713d';rr(x-28,78,56,44,6);cx.fill();cx.fillStyle='#9c5f31';for(let i=0;i<4;i++)cx.fillRect(x-28,86+i*10,56,2);
-  cx.fillStyle='#c8402e';cx.beginPath();cx.moveTo(x-34,82);cx.lineTo(x,60);cx.lineTo(x+34,82);cx.fill();
-  cx.fillStyle='#3a2414';rr(x-9,100,18,22,8);cx.fill();
-  // chicken pecking in front of its coop
-  const p=Math.max(0,Math.sin(perf/220+x))*4,cxp=x+18;
-  cx.fillStyle='#fff';ell(cxp,118,8,6);cx.fill();cx.beginPath();cx.arc(cxp+6,110+p,4.5,0,7);cx.fill();
-  cx.fillStyle='#e23b2e';cx.beginPath();cx.arc(cxp+6,106+p,2,0,7);cx.fill();cx.fillStyle='#f5a623';cx.beginPath();cx.moveTo(cxp+10,110+p);cx.lineTo(cxp+14,111+p);cx.lineTo(cxp+10,112+p);cx.fill();
-  cx.fillStyle='#111';cx.beginPath();cx.arc(cxp+7,109+p,.9,0,7);cx.fill()},
- dock({cx,rr}){
-  cx.fillStyle='#0003';rr(36,344,200,38,6);cx.fill();cx.fillStyle='#b5713d';rr(36,336,200,38,6);cx.fill();cx.fillStyle='#d08a50';rr(36,336,200,10,6);cx.fill();
-  for(let x=36;x<236;x+=25){cx.fillStyle=(x/25|0)%2?'#c8402e':'#fff';cx.fillRect(x,360,25,14)}
-  cx.fillStyle='#e8c88f';rr(52,310,36,14,4);cx.fill();
-  cx.fillStyle='#6b4a2b';rr(166,326,28,18,4);cx.fill();cx.fillStyle='#ffd447';rr(170,329,20,7,2);cx.fill()},
- customer({guy},c){guy(c.x,c.y,c.col,{t:c.v<.5?'straw':'hair',c:c.v<.75?'#3a2a1a':'#c9852e'},c.got,c.face||1,1)},
- vehicle({cx,rr},c){const y=c.y;cx.fillStyle='#0003';rr(333,y-22,26,50,6);cx.fill();cx.fillStyle=c.col;rr(332,y-26,26,18,5);cx.fill();cx.fillStyle='#bfe3ff';rr(335,y-24,20,6,2);cx.fill();
-  cx.fillStyle='#8a5a32';rr(332,y-6,26,30,3);cx.fill();cx.fillStyle='#d9b98a';for(let i=0;i<3;i++)cx.fillRect(334,y-2+i*8,22,3)}
-};
-</script>
+<div class="top"><button class="back" id="bk" aria-label="Voltar à Central de Jogos" hidden><svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+ <div class="ttl"><h1>Granja Feliz</h1><small id="sub"></small></div>
+ <div class="cash" id="cash"><i class="coin"></i><span id="mo">0</span></div>
+ <button id="upb">Fazenda<b id="dot" hidden></b></button></div>
+<div class="bar"><div id="barf"></div><span id="barl"></span></div>
+<div class="stage"><canvas id="c" aria-label="Lavoura da fazenda. Toque ou arraste nos canteiros para plantar, regar e colher."></canvas><button class="ic" id="snd" aria-label="Ligar ou desligar som"></button><div class="toast" id="to"></div><div class="hint" id="hi">Arraste o dedo nos canteiros: planta, rega e colhe</div></div>
+<div class="dock"><div class="ords" id="ords"></div><div class="seeds" id="seeds"></div></div>
+<div class="sheet" id="sh"><div class="panel" role="dialog" aria-labelledby="ph"><h2 id="ph">Fazenda</h2><p>Bichos transformam a colheita em produtos que valem mais. Máquinas trabalham sozinhas, até com você fora.</p><div id="ul"></div><button class="wide gray" id="cl">Voltar ao jogo</button></div></div>
+<div class="sheet" id="bh"><div class="panel" role="dialog" aria-labelledby="bhh"><h2 id="bhh">Celeiro</h2><p>Pedidos de caminhão pagam bem mais que vender aqui.</p><div class="inv" id="inv"></div><button class="wide" id="sell">Vender tudo</button><button class="wide gray" id="bcl">Voltar ao jogo</button></div></div>
+<div class="sheet mid" id="off"><div class="panel" role="dialog" aria-labelledby="oh"><h2 id="oh">Bem-vindo de volta!</h2><p id="ot"></p><button class="wide" id="ob">Continuar</button></div></div>
 <script src="cloud.js"></script>
-<script src="engine.js"></script>
+<script>
+{
+const KEY='granja-feliz-v2',$=id=>document.getElementById(id);
+// crops: id, emoji, name, grow seconds, seed cost, sell value, unlock level, favourite season (grows 2x)
+const CROPS=[['trigo','🌾','Trigo',12,1,4,1,1],['milho','🌽','Milho',25,3,10,1,1],['cenoura','🥕','Cenoura',40,6,20,2,2],['tomate','🍅','Tomate',60,12,38,3,1],
+ ['girassol','🌻','Girassol',80,20,62,4,0],['repolho','🥬','Repolho',90,28,95,6,3],['morango','🍓','Morango',110,35,115,5,0],['abobora','🎃','Abóbora',160,60,230,7,2]];
+const C=Object.fromEntries(CROPS.map(c=>[c[0],{id:c[0],e:c[1],n:c[2],t:c[3],seed:c[4],v:c[5],lv:c[6],fav:c[7]}]));
+// animals turn a crop into a product that is worth more
+const ANI=[{id:'galinha',e:'🐔',n:'Galinha',in:'milho',out:'ovo',oe:'🥚',on:'Ovo',v:32,lv:2,c:40},{id:'vaca',e:'🐄',n:'Vaca',in:'trigo',out:'leite',oe:'🥛',on:'Leite',v:48,lv:3,c:160},
+ {id:'abelha',e:'🐝',n:'Colmeia',in:'girassol',out:'mel',oe:'🍯',on:'Mel',v:240,lv:5,c:700}];
+const PROD=Object.fromEntries(ANI.map(a=>[a.out,{e:a.oe,n:a.on,v:a.v}]));
+const ITEM=k=>C[k]||PROD[k];
+const SEAS=[['Primavera','🌸',['#8cc65a','#7fba4e'],'a primavera'],['Verão','☀️',['#a9c94f','#9cbd44'],'o verão'],['Outono','🍂',['#c9a24a','#bb9440'],'o outono'],['Inverno','❄️',['#d9e6ea','#cbdade'],'o inverno']];
+// id, name, text, base cost, cost growth, max level, unlock level
+const UPS=[['adu','Adubo','Plantas crescem +15% mais rápido',50,1.8,10,1],['feira','Feira gourmet','Tudo vale +20%',80,1.9,15,1],
+ ['esp','Espantalho','Os corvos não chegam mais perto',250,1,1,2],['spr','Irrigação','Rega sozinha tudo que for plantado',300,1,1,2],
+ ['pla','Plantadeira','Replanta sozinha a mesma semente depois da colheita',900,1,1,3],['har','Colheitadeira','Colhe sozinha tudo que amadurecer',1600,1,1,4]];
+const MAXP=20,plotsOpen=()=>Math.min(MAXP,6+2*(S.lv-1)),need=()=>Math.round(10*S.lv**1.6);
+
+// ---------- save (the hub relays to the cloud db; never pushed before the first read answers) ----------
+let S={money:25,lv:1,xp:0,plots:[],inv:{},an:{},at:{},up:{},ord:[],sel:'trigo',mute:0,last:0,t:60,v:1};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)S={...S,...s}}catch(e){}
+const fix=()=>{while(S.plots.length<MAXP)S.plots.push({c:null,p:0,w:0});S.idx=S.lv-1};fix();
+const inHub=window.parent!==window,remote={ok:false,last:''};
+function push(){const s=JSON.stringify(S);if(!remote.ok||s===remote.last)return;remote.last=s;if(inHub)parent.postMessage({t:'save',k:KEY,s},'*');else window.Cloud&&Cloud.put(KEY,s)}
+const save=now=>{S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(now)push()};
+let welcomed=0;
+function adopt(s){if(s)try{const r=JSON.parse(s);if((r.last||0)>=(S.last||0)){S={...S,...r};fix();seedsUI();ordersUI();ui()}}catch(e){}remote.ok=true;if(!welcomed)welcome();push()}
+
+function fmt(n){if(n<1000)return String(Math.floor(n));const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return (n<100?n.toFixed(1).replace(/\.0$/,''):Math.floor(n))+u[i]}
+
+// ---------- sound ----------
+let ac=null;
+function audio(){if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+function tone(f,d=.08,type='square',v=.04,f2){if(S.mute||!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+const seq=(fs,gap=.07)=>fs.forEach((f,i)=>setTimeout(()=>tone(f,.14,'triangle',.07),i*gap*1000));
+const SFX={plant:()=>tone(300,.05,'triangle',.05,380),water:()=>tone(900,.06,'sine',.03,600),pick:n=>tone(520+n*20,.06,'square',.03),cash:()=>seq([988,1319],.06),
+ gold:()=>seq([784,988,1319,1568],.05),lvl:()=>seq([523,659,784,1047]),crow:()=>tone(180,.15,'sawtooth',.04,120),no:()=>tone(160,.1,'square',.04)};
+const SPK='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const MUTE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const paintSnd=()=>$('snd').innerHTML=S.mute?MUTE:SPK;paintSnd();$('snd').onclick=()=>{S.mute^=1;paintSnd();audio();save(1)};
+
+// ---------- rules ----------
+const season=()=>Math.floor(S.t/240)%4,dayPhase=()=>(S.t%150)/150,night=()=>{const p=dayPhase();return p<.7?0:p<.78?(p-.7)/.08:p<.95?1:(1-p)/.05};
+const valMul=()=>(1+.2*(S.up.feira||0))*(1+.04*(S.lv-1));
+const worth=k=>ITEM(k).v*valMul();
+const upCost=u=>Math.ceil(u[3]*u[4]**(S.up[u[0]]||0));
+const aniCost=a=>Math.ceil(a.c*1.6**(S.an[a.id]||0));
+let rain=0,rainT=70,crow=null,crowT=40,fx=[],trucks=[],shake=0;
+function rate(pl){const c=C[pl.c];if(!c)return 0;const s=season();
+ return (1+.15*(S.up.adu||0))*(pl.w?1:.25)*(c.fav===s?2:s===3?.6:1)*(rain>0?1.3:1)/c.t}
+function gainXP(n){S.xp+=n;while(S.xp>=need()){S.xp-=need();S.lv++;S.idx=S.lv-1;SFX.lvl();toast(`Nível ${S.lv}! `+unlockMsg());burst(W/2,H/2,60);seedsUI()}}
+function unlockMsg(lv=S.lv){const c=CROPS.find(c=>c[6]===lv),a=ANI.find(a=>a.lv===lv);return c?`Nova semente: ${c[2]} ${c[1]}`:a?`Novo bicho: ${a.n} ${a.e}`:'Mais canteiros'}
+function harvest(i,auto){const pl=S.plots[i],c=C[pl.c];if(!c||pl.p<1)return;
+ const r=rect(i);
+ if(Math.random()<.04){const v=worth(c.id)*10;S.money+=v;float(r.x+r.w/2,r.y,'Dourado! +'+fmt(v),'#ffd447');burst(r.x+r.w/2,r.y+r.h/2,30,1);SFX.gold();bump()}
+ else{S.inv[c.id]=(S.inv[c.id]||0)+1;if(!auto){float(r.x+r.w/2,r.y+8,c.e+' +1','#fff');SFX.pick(Math.random()*8)}}
+ gainXP(1);
+ if(S.up.pla&&S.money>=c.seed){S.money-=c.seed;pl.p=0;pl.w=S.up.spr?1:0}else{pl.c=null;pl.p=0;pl.w=0}}
+function act(i){if(i>=plotsOpen())return;const pl=S.plots[i];
+ if(!pl.c){const c=C[S.sel];if(!c||c.lv>S.lv)return;if(S.money<c.seed){if(!act.warn){toast('Sem dinheiro para sementes');act.warn=1;SFX.no()}return}
+  S.money-=c.seed;pl.c=c.id;pl.p=0;pl.w=S.up.spr?1:0;SFX.plant();sprout(i)}
+ else if(pl.p>=1)harvest(i);
+ else if(!pl.w){pl.w=1;SFX.water();const r=rect(i);for(let k=0;k<8;k++)fx.push({drop:1,x:r.x+Math.random()*r.w,y:r.y,vy:60+Math.random()*60,t:.4})}}
+function newOrder(){const pool=[...CROPS.filter(c=>c[6]<=S.lv).map(c=>c[0]),...ANI.filter(a=>S.an[a.id]).map(a=>a.out)];
+ const n=1+Math.floor(Math.random()*Math.min(3,1+S.lv/2)),it={};
+ for(let k=0;k<n;k++){const id=pool[Math.floor(Math.random()*pool.length)],base=ITEM(id).v;it[id]=(it[id]||0)+Math.max(1,Math.round((3+Math.random()*5)*Math.min(1,40/base)+S.lv/3))}
+ const v=Object.entries(it).reduce((s,[k,q])=>s+ITEM(k).v*q,0);
+ return {it,r:Math.ceil(v*1.8),xp:Object.values(it).reduce((a,b)=>a+b,0)+2,truck:['🚚','🛻','🚛'][Math.floor(Math.random()*3)]}}
+const canDo=o=>Object.entries(o.it).every(([k,q])=>(S.inv[k]||0)>=q);
+function deliver(j){const o=S.ord[j];if(!canDo(o)){const el=$('ords').children[j];el.classList.remove('no');void el.offsetWidth;el.classList.add('no');SFX.no();return}
+ for(const[k,q]of Object.entries(o.it))S.inv[k]-=q;const v=o.r*valMul();S.money+=v;gainXP(o.xp);trucks.push({x:-40,e:o.truck,v,paid:0});SFX.cash();bump();
+ S.ord[j]=newOrder();ordersUI();save(1)}
+function step(dt,sim){
+ S.t+=dt;
+ for(let i=0;i<plotsOpen();i++){const pl=S.plots[i];if(pl.c&&pl.p<1){pl.p=Math.min(1,pl.p+rate(pl)*dt);if(pl.p>=1&&!sim)pl.pop=1}
+  if(S.up.har&&pl.c&&pl.p>=1&&!(crow&&crow.i===i))harvest(i,1)}
+ // animals: every 10s each one eats one crop and makes one product
+ for(const a of ANI){const n=S.an[a.id]||0;if(!n)continue;S.at[a.id]=(S.at[a.id]||0)+dt;
+  while(S.at[a.id]>=10){S.at[a.id]-=10;const k=Math.min(n,S.inv[a.in]||0);if(k){S.inv[a.in]-=k;S.inv[a.out]=(S.inv[a.out]||0)+k}}}
+ if(sim)return;
+ if(rain>0){rain-=dt;if(rain<=0){toast('A chuva parou. Arco-íris! 🌈');fx.push({bow:1,t:5})}else for(const pl of S.plots)if(pl.c)pl.w=1}
+ else if((rainT-=dt)<0){rainT=90+Math.random()*120;if(season()!==1){rain=20;toast('Chuva! Rega tudo e acelera 🌧️')}}
+ // crow event: lands on a ripe plot and eats it unless shooed away
+ if(!S.up.esp&&S.lv>=2){if(!crow&&(crowT-=dt)<0){const r=[...S.plots.keys()].filter(i=>i<plotsOpen()&&S.plots[i].p>=1);
+   if(r.length){const i=r[Math.floor(Math.random()*r.length)],t=rect(i);crow={i,x:-30,y:t.y-60,tx:t.x+t.w/2,ty:t.y+t.h/2-6,st:'in',t:5};toast('Um corvo! Toque nele');SFX.crow()}else crowT=8}
+  if(crow){const c=crow;if(c.st==='in'){c.x+=(c.tx-c.x)*Math.min(1,dt*2.5);c.y+=(c.ty-c.y)*Math.min(1,dt*2.5);if(Math.hypot(c.tx-c.x,c.ty-c.y)<3)c.st='eat'}
+   else if(c.st==='eat'){if((c.t-=dt)<0){const pl=S.plots[c.i];if(pl.p>=1){pl.c=null;pl.p=0;pl.w=0;toast('O corvo comeu sua colheita!')}c.st='out'}}
+   else{c.x+=220*dt;c.y-=160*dt;if(c.x>W+40){crow=null;crowT=35+Math.random()*40}}}}
+ for(const t of trucks){t.x+=150*dt;if(!t.paid&&t.x>W/2){t.paid=1;float(W/2,H-50,'+'+fmt(t.v),'#ffe066');burst(W/2,H-40,20,1)}}trucks=trucks.filter(t=>t.x<W+60);
+ for(const f of fx){f.t-=dt;if(f.vy!==undefined){f.y+=f.vy*dt;if(f.g)f.vy+=380*dt}if(f.vx!==undefined)f.x+=f.vx*dt}fx=fx.filter(f=>f.t>0);
+ shake=Math.max(0,shake-dt)}
+
+// ---------- layout: fills the stage width, rows stretch to the height ----------
+const cv=$('c'),cx=cv.getContext('2d');const W=360;let H=640,sc=1,dpr=1,L={};
+function resize(){const r=cv.getBoundingClientRect();if(!r.width)return;dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;sc=r.width/W;H=Math.max(480,r.height/sc);
+ const top=62,pen=Math.min(120,H*.19),fy=top+pen+12,rows=5,gap=7,rh=Math.min(96,(H-fy-10-gap*(rows-1))/rows);L={top,pen,fy,rh,gap,cw:(W-24-gap*3)/4}}
+new ResizeObserver(resize).observe(cv);resize();
+const rect=i=>({x:12+(i%4)*(L.cw+L.gap),y:L.fy+Math.floor(i/4)*(L.rh+L.gap),w:L.cw,h:L.rh});
+const penRect=k=>({x:12+k*114,y:L.top+4,w:108,h:L.pen});
+
+// ---------- input: drag across plots to plant / water / harvest ----------
+let stroke=null;
+function hit(e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/sc,y=(e.clientY-r.top)/sc;
+ if(crow&&crow.st!=='out'&&Math.hypot(x-crow.x,y-crow.y)<36){crow.st='out';const v=worth('milho')*3;S.money+=v;float(crow.x,crow.y-20,'Xô! +'+fmt(v),'#9cf59f');gainXP(2);SFX.crow();bump();return}
+ for(let i=0;i<MAXP;i++){const t=rect(i);if(x>=t.x&&x<=t.x+t.w&&y>=t.y&&y<=t.y+t.h){if(!stroke.has(i)){stroke.add(i);act(i)}return}}
+ if(stroke.size===0)for(let k=0;k<ANI.length;k++){const p=penRect(k);if(x>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h){stroke.add(-1);openUps();return}}}
+cv.addEventListener('pointerdown',e=>{audio();act.warn=0;stroke=new Set();try{cv.setPointerCapture(e.pointerId)}catch(_){}hit(e);$('hi').style.opacity=0});
+cv.addEventListener('pointermove',e=>{if(stroke)hit(e)});
+addEventListener('pointerup',()=>{if(stroke){stroke=null;ui();save()}});
+
+// ---------- drawing ----------
+const rr=(x,y,w,h,r)=>{cx.beginPath();cx.roundRect(x,y,w,h,r)};
+function label(s,x,y,sz,col){cx.font=`700 ${sz}px Fredoka,sans-serif`;cx.textAlign='center';cx.lineJoin='round';cx.lineWidth=4;cx.strokeStyle='#000a';cx.strokeText(s,x,y);cx.fillStyle=col||'#fff';cx.fillText(s,x,y)}
+function emo(e,x,y,sz){cx.font=`${sz}px "Apple Color Emoji","Noto Color Emoji",sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(e,x,y);cx.textBaseline='alphabetic'}
+function float(x,y,s,col){fx.push({txt:s,x,y,vy:-30,t:1.2,col})}
+function burst(x,y,n,gold){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=60+Math.random()*150;fx.push({p:1,g:1,x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-100,t:1+Math.random()*.5,c:gold?['#ffd447','#fff3b0','#f5a623'][i%3]:['#c8402e','#ffd447','#fff','#3a6fc4'][i%4]})}}
+function sprout(i){const r=rect(i);for(let k=0;k<6;k++)fx.push({p:1,g:1,x:r.x+r.w/2,y:r.y+r.h/2,vx:(Math.random()-.5)*80,vy:-60-Math.random()*60,t:.5,c:'#7a4a24'})}
+function bump(){const c=$('cash');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
+function draw(perf){const s=season(),fc=SEAS[s][2];
+ cx.setTransform(dpr*sc,0,0,dpr*sc,0,0);
+ for(let y=0;y<H;y+=30)for(let x=0;x<W;x+=30){cx.fillStyle=((x+y)/30)%2?fc[0]:fc[1];cx.fillRect(x,y,30,30)}
+ // sky with sun / moon and drifting clouds
+ const nt=night(),g=cx.createLinearGradient(0,0,0,L.top);g.addColorStop(0,nt>.5?'#1b2350':'#7cc6f2');g.addColorStop(1,nt>.5?'#3a4580':'#d4efff');cx.fillStyle=g;cx.fillRect(0,0,W,L.top);
+ const dp=dayPhase();emo(nt>.5?'🌙':'☀️',30+dp*240,28-Math.sin(dp*Math.PI)*10,22);
+ cx.fillStyle='#fff';for(const[x0,y0]of[[60,22],[200,34]]){const o=(perf/90+x0)%(W+80)-40;cx.globalAlpha=.85;cx.beginPath();cx.ellipse(o,y0,18,7,0,0,7);cx.fill();cx.beginPath();cx.ellipse(o+12,y0-4,12,6,0,0,7);cx.fill();cx.globalAlpha=1}
+ cx.fillStyle='#8a5a32';cx.fillRect(0,L.top-4,W,4);for(let x=6;x<W;x+=24)cx.fillRect(x,L.top-12,4,14);
+ // animal pens
+ ANI.forEach((a,k)=>{const p=penRect(k),n=S.an[a.id]||0;cx.fillStyle='#0002';rr(p.x,p.y+3,p.w,p.h,10);cx.fill();cx.fillStyle=a.id==='abelha'?'#e9d27a':'#c9a46b';rr(p.x,p.y,p.w,p.h,10);cx.fill();
+  cx.strokeStyle='#8a5a32';cx.lineWidth=3;rr(p.x+3,p.y+3,p.w-6,p.h-6,8);cx.stroke();
+  if(a.lv>S.lv){cx.fillStyle='#0006';rr(p.x,p.y,p.w,p.h,10);cx.fill();emo('🔒',p.x+p.w/2,p.y+p.h/2-10,22);label(`${a.n} · Nível ${a.lv}`,p.x+p.w/2,p.y+p.h/2+20,12);return}
+  if(!n){emo(a.e,p.x+p.w/2,p.y+p.h/2-8,28);label('Toque p/ comprar',p.x+p.w/2,p.y+p.h-12,11);return}
+  for(let j=0;j<Math.min(n,8);j++){const ax=p.x+18+((j*37+perf/(40+j*7))%(p.w-36)),ay=p.y+24+(j%3)*((p.h-50)/2)+Math.sin(perf/300+j)*2;emo(a.e,ax,ay,a.id==='abelha'?16:22)}
+  label(`${a.oe} ${S.inv[a.out]||0}`,p.x+26,p.y+p.h-9,13);if(!(S.inv[a.in]>0))label(`sem ${C[a.in].e}`,p.x+p.w-30,p.y+p.h-9,11,'#ffb4a8')});
+ // field
+ for(let i=0;i<MAXP;i++){const r=rect(i),pl=S.plots[i];
+  if(i>=plotsOpen()){cx.fillStyle='#0000001a';rr(r.x,r.y,r.w,r.h,10);cx.fill();if(i===plotsOpen()){emo('🔒',r.x+r.w/2,r.y+r.h/2-6,16);label('Nível '+(S.lv+1),r.x+r.w/2,r.y+r.h/2+16,11)}continue}
+  cx.fillStyle='#0003';rr(r.x,r.y+3,r.w,r.h,10);cx.fill();
+  cx.fillStyle=pl.c&&pl.w?'#6b4426':'#a87a4a';rr(r.x,r.y,r.w,r.h,10);cx.fill();
+  cx.fillStyle=pl.c&&pl.w?'#5a381e':'#97693c';for(let k=1;k<4;k++)cx.fillRect(r.x+6,r.y+k*r.h/4-1,r.w-12,3);
+  if(s===3&&!pl.c){cx.fillStyle='#ffffffa0';rr(r.x+3,r.y+3,r.w-6,r.h*.35,8);cx.fill()}
+  const mx=r.x+r.w/2,my=r.y+r.h/2;
+  if(!pl.c){const c=C[S.sel];if(c&&S.money>=c.seed){cx.globalAlpha=.35+.15*Math.sin(perf/300);emo(c.e,mx,my,18);cx.globalAlpha=1}continue}
+  const c=C[pl.c];
+  if(pl.p<1){const st=pl.p<.33?0:pl.p<.66?1:2;cx.fillStyle='#3f9a3a';cx.strokeStyle='#2f7a2a';cx.lineWidth=2;
+   for(const dx of[-r.w*.25,0,r.w*.25]){const h=[6,12,18][st];cx.beginPath();cx.moveTo(mx+dx,my+8);cx.lineTo(mx+dx,my+8-h);cx.stroke();cx.beginPath();cx.ellipse(mx+dx-3,my+8-h,4+st,2+st*.6,-.6,0,7);cx.fill();cx.beginPath();cx.ellipse(mx+dx+3,my+8-h+2,4+st,2+st*.6,.6,0,7);cx.fill()}
+   if(st===2){cx.globalAlpha=.6;emo(c.e,mx,my-4,14);cx.globalAlpha=1}
+   cx.fillStyle='#0005';rr(r.x+8,r.y+r.h-9,r.w-16,5,3);cx.fill();cx.fillStyle=pl.w?'#7fe07a':'#ffcf4a';rr(r.x+8,r.y+r.h-9,(r.w-16)*pl.p,5,3);cx.fill();
+   if(!pl.w)emo('💧',r.x+r.w-12,r.y+12,13);if(c.fav===s)emo('⭐',r.x+11,r.y+11,10)}
+  else{pl.pop=Math.max(0,(pl.pop||0)-.05);const b=Math.sin(perf/250+i)*2,z=1+pl.pop*.6;
+   cx.fillStyle='#fff6';cx.beginPath();cx.arc(mx,my,14+Math.sin(perf/200+i)*2,0,7);cx.fill();emo(c.e,mx,my+b,Math.min(34,r.h*.5)*z);
+   if(Math.random()<.02)fx.push({p:1,x:mx+(Math.random()-.5)*r.w*.6,y:my-10,vx:0,vy:-20,t:.5,c:'#fff'})}}
+ if(crow){cx.save();cx.translate(crow.x,crow.y);if(crow.st==='out')cx.scale(-1,1);emo('🐦‍⬛',0,crow.st!=='eat'?Math.sin(perf/60)*3:0,30);cx.restore();if(crow.st==='eat')label(Math.ceil(crow.t)+'s',crow.x,crow.y-22,13,'#ffb4a8')}
+ for(const t of trucks){cx.save();cx.translate(t.x,H-26);cx.scale(-1,1);emo(t.e,0,0,34);cx.restore()}
+ // weather, night and particles
+ if(rain>0){cx.strokeStyle='#cfe8ffaa';cx.lineWidth=1.5;cx.beginPath();for(let k=0;k<70;k++){const x=(k*53+perf*.05*(1+k%3))%W,y=(k*97+perf*.6)%H;cx.moveTo(x,y);cx.lineTo(x-3,y+10)}cx.stroke();cx.fillStyle='#2a3d5a30';cx.fillRect(0,0,W,H)}
+ if(s===3){cx.fillStyle='#fff';for(let k=0;k<40;k++){const x=(k*71+Math.sin(perf/900+k)*20+W)%W,y=(k*43+perf*.03)%H;cx.beginPath();cx.arc(x,y,1.8,0,7);cx.fill()}}
+ if(s===2)for(let k=0;k<8;k++){const x=(k*83+perf*.02)%W,y=(k*131+perf*.04)%H;cx.save();cx.translate(x,y);cx.rotate(perf/500+k);emo('🍂',0,0,12);cx.restore()}
+ if(s===0)for(let k=0;k<6;k++){const x=(k*97+perf*.015)%W,y=(k*151+Math.sin(perf/700+k)*20+H)%H;emo('🌸',x,y,10)}
+ if(nt>0){cx.fillStyle=`rgba(15,20,60,${.42*nt})`;cx.fillRect(0,0,W,H);cx.fillStyle=`rgba(255,240,140,${nt})`;for(let k=0;k<14;k++){const x=(k*59+Math.sin(perf/700+k)*30+W)%W,y=L.fy+((k*89+Math.cos(perf/800+k)*30+H)%(H-L.fy));cx.beginPath();cx.arc(x,y,1.8+Math.sin(perf/200+k),0,7);cx.fill()}}
+ for(const f of fx){if(f.bow){cx.globalAlpha=Math.min(1,f.t/2)*.5;['#ff5a4a','#ffb020','#ffe14a','#5cc46a','#3fa7e0','#8a5ad8'].forEach((c,k)=>{cx.strokeStyle=c;cx.lineWidth=5;cx.beginPath();cx.arc(W/2,L.fy+60,170-k*5,Math.PI,0);cx.stroke()});cx.globalAlpha=1}
+  else if(f.txt){cx.globalAlpha=Math.min(1,f.t*2);label(f.txt,f.x,f.y,15,f.col);cx.globalAlpha=1}
+  else if(f.drop){cx.fillStyle='#7cc6f2';cx.fillRect(f.x,f.y,2,6)}
+  else{cx.globalAlpha=Math.min(1,f.t*2);cx.fillStyle=f.c;cx.fillRect(f.x-2,f.y-2,4,4);cx.globalAlpha=1}}}
+
+// ---------- UI ----------
+let tt=0;function toast(s){const t=$('to');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function seedsUI(){$('seeds').innerHTML=`<button class="seed barn" id="barn"><i>🏚️</i>Celeiro</button>`+CROPS.map(c=>{const k=C[c[0]];return k.lv>S.lv?`<button class="seed" disabled><i>🔒</i>Nível ${k.lv}</button>`:`<button class="seed${S.sel===k.id?' on':''}" data-s="${k.id}" aria-pressed="${S.sel===k.id}"><i>${k.e}</i>${k.n}<br>${fmt(k.seed)}${k.fav===season()?' ★':''}</button>`}).join('');
+ $('barn').onclick=openBarn;$('seeds').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.sel=b.dataset.s;audio();seedsUI()})}
+function ordersUI(){while(S.ord.length<3)S.ord.push(newOrder());
+ $('ords').innerHTML=S.ord.map((o,j)=>`<div class="ord${canDo(o)?' ok':''}" role="button" tabindex="0" data-o="${j}" aria-label="Pedido ${j+1}"><span class="it">${Object.entries(o.it).map(([k,q])=>{const h=S.inv[k]||0;return h>=q?`<span>${ITEM(k).e}${q}</span>`:`<span>${ITEM(k).e}<s>${h}/</s>${q}</span>`}).join('')}</span><span class="rw">${o.truck} ${fmt(o.r*valMul())}</span><button class="x" data-x="${j}" aria-label="Trocar pedido">↻</button></div>`).join('');
+ $('ords').querySelectorAll('[data-o]').forEach(el=>el.onclick=e=>{audio();if(e.target.dataset.x!==undefined){S.ord[+e.target.dataset.x]=newOrder();ordersUI();return}deliver(+el.dataset.o)})}
+let lastOk='';
+function ui(){$('mo').textContent=fmt(S.money);const s=season();$('sub').textContent=`Nível ${S.lv} · ${SEAS[s][1]} ${SEAS[s][0]}`+(rain>0?' · chuva':'')+` · ${plotsOpen()} canteiros`;
+ $('barf').style.width=Math.min(100,S.xp/need()*100)+'%';$('barl').textContent=`Nível ${S.lv} · ${S.xp}/${need()} XP · próximo: ${unlockMsg(S.lv+1).replace(/^Nova semente: |^Novo bicho: /,'')}`;
+ const ok=JSON.stringify(S.inv)+S.ord.length;if(ok!==lastOk){lastOk=ok;ordersUI()}
+ $('dot').hidden=!(UPS.some(u=>u[6]<=S.lv&&(S.up[u[0]]||0)<u[5]&&S.money>=upCost(u))||ANI.some(a=>a.lv<=S.lv&&(S.an[a.id]||0)<8&&S.money>=aniCost(a)))}
+function renderUps(){$('ul').innerHTML='<h3>Bichos</h3>'+ANI.map(a=>{const n=S.an[a.id]||0,c=aniCost(a);return `<div class="row"><div><b>${a.e} ${a.n} · ${n}/8</b><span>${a.lv>S.lv?'Libera no nível '+a.lv:`Come ${C[a.in].e} e faz ${a.oe} ${a.on} (vale ${fmt(worth(a.out))})`}</span></div><button data-a="${a.id}" ${a.lv>S.lv||n>=8||S.money<c?'disabled':''}>${n>=8?'Máx':fmt(c)}</button></div>`}).join('')
+ +'<h3>Melhorias</h3>'+UPS.map(u=>{const l=S.up[u[0]]||0,c=upCost(u),mx=l>=u[5];return `<div class="row"><div><b>${u[1]}${u[5]>1?' · nível '+(l+1):''}</b><span>${u[6]>S.lv?'Libera no nível '+u[6]:u[2]}</span></div><button data-u="${u[0]}" ${u[6]>S.lv||mx||S.money<c?'disabled':''}>${mx?(u[5]>1?'Máx':'Feito'):fmt(c)}</button></div>`}).join('')}
+function openUps(){renderUps();$('sh').classList.add('on')}
+$('upb').onclick=()=>{audio();openUps()};$('cl').onclick=()=>$('sh').classList.remove('on');
+$('ul').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.dataset.a){const a=ANI.find(a=>a.id===b.dataset.a),c=aniCost(a);if(S.money<c)return;S.money-=c;S.an[a.id]=(S.an[a.id]||0)+1;toast(`${a.e} ${a.n} chegou!`);S.ord=S.ord.slice(0,2)}
+ else{const u=UPS.find(u=>u[0]===b.dataset.u),c=upCost(u);if(S.money<c)return;S.money-=c;S.up[u[0]]=(S.up[u[0]]||0)+1;if(u[0]==='esp')crow=null;if(u[0]==='spr')for(const pl of S.plots)if(pl.c)pl.w=1}
+ SFX.lvl();save(1);renderUps();ui()};
+function openBarn(){audio();const ks=Object.keys(S.inv).filter(k=>S.inv[k]>0);
+ $('inv').innerHTML=ks.length?ks.map(k=>`<div><i>${ITEM(k).e}</i>${S.inv[k]}<small>${ITEM(k).n} · ${fmt(worth(k))} cada</small></div>`).join(''):'<div style="grid-column:1/-1">Celeiro vazio. Vá colher!</div>';
+ const v=ks.reduce((s,k)=>s+worth(k)*S.inv[k],0);$('sell').textContent=v?`Vender tudo por ${fmt(v)}`:'Vender tudo';$('sell').disabled=!v;$('bh').classList.add('on')}
+$('sell').onclick=()=>{let v=0;for(const k in S.inv){v+=worth(k)*S.inv[k];S.inv[k]=0}S.money+=v;SFX.cash();bump();toast('Vendido por '+fmt(v));$('bh').classList.remove('on');save(1);ui()};
+$('bcl').onclick=()=>$('bh').classList.remove('on');
+for(const id of['sh','bh'])$(id).onclick=e=>{if(e.target.id===id)$(id).classList.remove('on')};
+addEventListener('keydown',e=>{if(e.key==='Escape')for(const id of['sh','bh','off'])$(id).classList.remove('on')});
+
+// ---------- offline: plants keep growing (and machines keep working) while away, up to 2h ----------
+function welcome(){welcomed=1;const away=Math.min(7200,(Date.now()-(S.last||Date.now()))/1000);if(away<60)return;
+ const before={...S.inv};let left=away;while(left>0){const d=Math.min(2,left);step(d,1);left-=d}
+ const got=Object.keys(S.inv).reduce((a,k)=>a+Math.max(0,(S.inv[k]||0)-(before[k]||0)),0);
+ $('ot').textContent=`Você ficou fora ${Math.round(away/60)} min. As plantas cresceram`+(got?` e a fazenda guardou ${got} itens no celeiro.`:'.');$('off').classList.add('on');ui()}
+$('ob').onclick=()=>$('off').classList.remove('on');
+
+// ---------- start ----------
+seedsUI();ordersUI();ui();
+if(inHub){$('bk').hidden=false;$('bk').onclick=()=>{save(1);parent.postMessage({t:'close'},'*')};
+ addEventListener('message',e=>{const m=e.data;if(e.source===parent&&m&&m.t==='state'&&m.k===KEY&&m.ok)adopt(m.s)});parent.postMessage({t:'load',k:KEY},'*')}
+else{if(S.last)welcome();if(window.Cloud)Cloud.load(KEY).then(r=>r.ok&&adopt(r.s))}
+let lt=performance.now(),ut=0,st=0,lastS=season();
+function frame(now){const dt=Math.min(.1,(now-lt)/1000);lt=now;step(dt);draw(now);
+ if(season()!==lastS){lastS=season();toast(`Chegou ${SEAS[lastS][3]} ${SEAS[lastS][1]}`);seedsUI()}
+ if((ut+=dt)>.25){ut=0;ui()}if((st+=dt)>9){st=0;save(1)}requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+addEventListener('pagehide',()=>save(1));document.addEventListener('visibilitychange',()=>{if(document.hidden)save(1)});
+console.assert(fmt(1500)==='1.5K'&&C.milho.v===10&&need()===10,'granja self-check');
+}
+</script>
 </body>
 </html>
