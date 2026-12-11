@@ -27,7 +27,9 @@ const inHub=window.parent!==window,remote={ok:false,last:''};
 if(inHub)$('bk').onclick=()=>{save(1);window.parent.postMessage({t:'close'},'*')};
 function push(){const s=JSON.stringify(S);if(!remote.ok||s===remote.last)return;remote.last=s;
  if(inHub)window.parent.postMessage({t:'save',k:G.key,s},'*');else window.Cloud&&Cloud.put(G.key,s)}
-const migrate=()=>{if((S.v||0)<2){if(S.un>=10)S.un++;S.v=2}};migrate();
+const migrate=()=>{if((S.v||0)<2){if(S.un>=10)S.un++;S.v=2}
+ // v3: undo stars inflated by the old snowball formula (~4 prestiges' worth)
+ if(S.v<3){if((S.stars||0)>200)S.stars=50;S.v=3}};migrate();
 const save=now=>{S.last=Date.now();try{localStorage.setItem(G.key,JSON.stringify(S))}catch(e){}if(now)push()};
 function adopt(s){if(s)try{const r=JSON.parse(s);if((r.last||0)>=(S.last||0)){S={...S,...r,up:{...S.up,...r.up}};migrate();build();paintSnd()}}catch(e){}
  remote.ok=true;if(!welcomed)welcome();push()}
