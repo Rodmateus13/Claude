@@ -12,13 +12,15 @@ document.body.insertAdjacentHTML('afterbegin',`
  <div class="cash" id="cash"><i class="${G.money}"></i><span id="mo">0</span></div>
  <button id="upb">Melhorias<b id="dot" hidden></b></button></div>
 <div class="bar"><div id="barf"></div><span id="barl"></span></div>
-<div class="stage"><canvas id="c" aria-label="${G.aria}"></canvas><button class="ic" id="snd" aria-label="Ligar ou desligar som"></button><div class="toast" id="to"></div><div class="hint" id="hi">${G.hint}</div></div>
+<div class="stage"><canvas id="c" aria-label="${G.aria}"></canvas><button class="ic" id="snd" aria-label="Ligar ou desligar som"></button><button class="ic ms" id="msb" aria-label="Missões do dia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg><b id="msdot" hidden></b></button><div class="toast" id="to"></div><div class="hint" id="hi">${G.hint}</div></div>
+<div class="sheet" id="msh"><div class="panel" role="dialog" aria-labelledby="mh"><h2 id="mh">Missões do dia</h2><p>Novas missões todo dia. Complete as 3 para ganhar 2x de renda por 10 minutos.</p><div id="ml"></div><button class="wide gray" id="mcl">Voltar ao jogo</button></div></div>
+<div class="sheet mid" id="psh"><div class="panel" role="dialog" aria-labelledby="pgh"><h2 id="pgh">Vender a rede?</h2><p id="pgt"></p><button class="wide" id="pgy">Vender e recomeçar</button><button class="wide gray" id="pgn">Cancelar</button></div></div>
 <div class="sheet" id="sh"><div class="panel" role="dialog" aria-labelledby="ph"><h2 id="ph">Melhorias</h2><p id="pp"></p><div id="ul"></div><button class="wide gray" id="cl">Voltar ao jogo</button></div></div>
 <div class="sheet mid" id="off"><div class="panel" role="dialog" aria-labelledby="oh"><h2 id="oh">Bem-vindo de volta!</h2><p id="ot"></p><div class="big" id="ov"></div><button class="wide" id="ob">Coletar</button></div></div>`);
 const $=id=>document.getElementById(id);
 
 // ---------- save ----------
-let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0,hspd:0,hcap:0,obatch:0,ocap:0},rate:0,last:0,mute:0,br:[]};
+let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0,hspd:0,hcap:0,obatch:0,ocap:0},rate:0,last:0,mute:0,br:[],stars:0,earned:0,boost:0,ms:null};
 try{const s=JSON.parse(localStorage.getItem(G.key));if(s)S={...S,...s,up:{...S.up,...s.up}}}catch(e){}
 // remote copy: through the hub's db when opened inside it, else directly; never written before the first read answers
 const inHub=window.parent!==window,remote={ok:false,last:''};
@@ -45,25 +47,27 @@ sndB.onclick=()=>{S.mute^=1;paintSnd();audio();save(1)};
 
 // ---------- economy ----------
 const mult=()=>3**S.idx;
-const price=()=>G.price*mult()*(1+.2*S.up.price)*(F.deco?1.5:1);
+const boosted=()=>S.boost>Date.now();
+const gmul=()=>(1+.1*(S.stars||0))*(boosted()?2:1);
+const price=()=>G.price*mult()*(1+.2*S.up.price)*(F.deco?1.5:1)*gmul();
 const prodT=()=>G.prodT*.9**S.up.oven;
 const pcap=()=>4+S.up.cap,hcap=()=>3+Math.floor(S.up.cap/2)+S.up.hcap;
 const hspd=()=>80*(1+.1*S.up.hspd),serveT=()=>.3/(1+.08*S.up.hspd);
 const pspd=()=>110*(1+.08*S.up.spd);
-const upCost=k=>Math.ceil(G.upBase*1.65**S.up[k]*(1+S.idx*.5));
+const upCost=k=>Math.ceil(G.upBase*1.65**S.up[k]*1.8**S.idx);
 const UPS=[['spd',l=>`Velocidade +${l*8}%`,20],['cap',l=>`Carrega ${4+l} ${G.items}`,26],['oven',()=>`Produz 1 a cada ${prodT().toFixed(1)}s`,20],['price',l=>`Preço +${l*20}%`,999],['pat',l=>`Pedidos de até ${3+l} ${G.items}`,12],
  ['hspd',l=>`Equipe ${l*10}% mais rápida, atendimento ${l*8}% mais rápido`,20],['hcap',()=>`Cada ajudante carrega ${hcap()} ${G.items}`,20],
  ['obatch',l=>`Produz ${1+l} por vez em cada estação`,9],['ocap',()=>`Cada estação guarda até ${ocap()}`,25]];
 const ocap=()=>8+4*S.up.ocap;
 const NX=G.unl[G.unl.length-1].c;
 const UNL=[...G.unl.slice(0,-1),
- {n:'Pedidos',k:'orders',x:262,y:236,c:NX*.9},{n:HX.hall,k:'hall',x:90,y:600,c:NX*1.1},{n:HX.tables+' 1-2',k:'tables',x:90,y:710,c:NX*1.3},{n:HX.cleaner,k:'cleaner',x:190,y:860,c:NX*1.7},
- {n:HX.tables+' 3-4',k:'tables',x:255,y:760,c:NX*2.1},{n:HX.helper+' 4',k:'helper',x:30,y:240,c:NX*2.6},{n:HX.tables+' 5-6',k:'tables',x:90,y:810,c:NX*3.2},
- {n:HX.helper+' 5',k:'helper',x:30,y:240,c:NX*4},{n:(HX.reg2||'Caixa 2'),k:'reg2',x:115,y:290,c:NX*4.5},{...G.unl[G.unl.length-1],c:NX*5}];
+ {n:'Pedidos',k:'orders',x:262,y:236,c:NX*0.5},{n:HX.hall,k:'hall',x:90,y:600,c:NX*0.7},{n:HX.tables+' 1-2',k:'tables',x:90,y:710,c:NX*0.9},{n:HX.cleaner,k:'cleaner',x:190,y:860,c:NX*1.1},
+ {n:HX.tables+' 3-4',k:'tables',x:255,y:760,c:NX*1.3},{n:HX.helper+' 4',k:'helper',x:30,y:240,c:NX*1.5},{n:HX.tables+' 5-6',k:'tables',x:90,y:810,c:NX*1.7},
+ {n:HX.helper+' 5',k:'helper',x:30,y:240,c:NX*1.9},{n:(HX.reg2||'Caixa 2'),k:'reg2',x:115,y:290,c:NX*2.1},{...G.unl[G.unl.length-1],c:NX*2.4}];
 const padCost=()=>UNL[S.un].c*mult();
 const name=(i=S.idx)=>G.names[i]||(G.extraName+' '+(i-G.names.length+2));
 // finished branches keep earning on their own; investing in one adds its base rate again
-const brRate=i=>G.price*3**i*1.5*(1+(S.br[i]||0))*(1+.2*S.up.price);
+const brRate=i=>G.price*3**i*1.5*(1+(S.br[i]||0))*(1+.2*S.up.price)*gmul();
 const brCost=i=>Math.ceil(G.price*3**i*100*1.8**(S.br[i]||0));
 const OLD=G.olds||(G.unit==='Filial'?['Minhas filiais','sozinhas','suas filiais']:['Meus campos','sozinhos','seus campos antigos']);
 const passive=()=>{let r=0;for(let i=0;i<S.idx;i++)r+=brRate(i);return r};
@@ -113,9 +117,19 @@ const topOf=(x,y,n)=>({x,y:y-Math.max(0,n-1)*G.stackStep});
 const pTop=()=>topOf(P.x,P.y-46,P.c),hTop=h=>()=>topOf(h.x,h.y-46,h.c);
 function bump(){const c=$('cash');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
 
-function sub(){const p=passive();$('sub').textContent=`${G.unit} ${S.idx+1} · preços ×${fmt(mult())}`+(p?` · +${fmt(p)}/s`:'')}
+function earn(v,quiet){S.money+=v;S.earned=(S.earned||0)+v;if(!quiet)prog('cash',v)}
+// ---------- daily missions ----------
+const MS={sell:['Venda',' '+G.items],cash:['Ganhe',' em dinheiro'],clean:['Limpe',' mesas'],order:['Entregue',' pedidos'],unlock:['Desbloqueie',' itens'],up:['Compre',' melhorias']};
+function today(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+function newMissions(){const ks=['sell','cash','unlock','up'];if(tables&&tables.length)ks.push('clean');if(ord)ks.push('order');
+ const pick=[];while(pick.length<3){const k=ks[Math.random()*ks.length|0];if(!pick.includes(k))pick.push(k)}
+ const goal={sell:40+20*Math.min(S.idx,5),cash:Math.round(price()*400),clean:8,order:3,unlock:2,up:3};
+ S.ms={day:today(),list:pick.map(k=>({k,n:goal[k],p:0,got:0})),bonus:0}}
+function prog(k,v){if(!S.ms)return;for(const m of S.ms.list)if(m.k===k&&m.p<m.n){m.p=Math.min(m.n,m.p+v);if(m.p>=m.n){toast('Missão completa!');SFX.unlock()}}}
+const mReward=m=>Math.round(price()*(m.k==='cash'?m.n/price()*.5:150));
+function sub(){const p=passive(),b=S.boost-Date.now();$('sub').textContent=`${G.unit} ${S.idx+1} · preços ×${fmt(mult())}`+(S.stars?` · ★${S.stars}`:'')+(p?` · +${fmt(p)}/s`:'')+(b>0?` · 2x ${Math.floor(b/60000)}:${String(Math.floor(b/1000)%60).padStart(2,'0')}`:'')}
 function step(dt){
- S.money+=passive()*dt;
+ earn(passive()*dt,1);
  let vx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),vy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
  if(joy){const l=Math.hypot(joy.dx,joy.dy);if(l>6){vx=joy.dx/Math.max(l,40);vy=joy.dy/Math.max(l,40)}}
  const l=Math.hypot(vx,vy);if(l>1){vx/=l;vy/=l}
@@ -127,12 +141,12 @@ function step(dt){
   if(near(P,70,322,32)&&dock.n<40){const f=pTop();P.c--;dock.n++;dock.pop=1;P.t=0;SFX.drop();flyIt(f.x,f.y,dock,()=>topOf(70,G.dockY,dock.n))}
   else if(ord&&ord.st==='load'&&near(P,262,236,30)&&ord.n<ord.cap){const f=pTop();P.c--;ord.n++;ord.pop=1;P.t=0;SFX.drop();flyIt(f.x,f.y,ord,ordTop)}
   else if(F.lane&&near(P,300,460,32)&&F.lane.n<40){const f=pTop();P.c--;F.lane.n++;F.lane.pop=1;P.t=0;SFX.drop();flyIt(f.x,f.y,F.lane,()=>topOf(304,470,F.lane.n))}}
- for(const p of piles)if(p.v>0&&near(P,p.x,p.y,36)){S.money+=p.v;fly(p.x,p.y-20,'+'+fmt(p.v),'#ffe066');coinsTo(p.x,p.y);bump();SFX.cash();p.v=0}
+ for(const p of piles)if(p.v>0&&near(P,p.x,p.y,36)){earn(p.v);fly(p.x,p.y-20,'+'+fmt(p.v),'#ffe066');coinsTo(p.x,p.y);bump();SFX.cash();p.v=0}
  const pd=UNL[S.un];
  if(pd&&near(P,pd.x,pd.y,26)&&S.money>0){
   const c=padCost(),pay=Math.min(S.money,c-S.paid,Math.max(c*dt/1.2,1));S.money-=pay;S.paid+=pay;if(Math.random()<.3)SFX.pay();
   if(S.paid>=c){S.paid=0;SFX.unlock();shake=.35;burst(pd.x,pd.y,50,G.confetti);
-   if(pd.k==='next'){S.idx++;S.un=0;build();toast('Bem-vindo a '+name()+'!')}else{S.un++;apply(pd);toast(pd.n+' desbloqueado!');bar()}
+   if(pd.k==='next'){prog('unlock',1);S.idx++;S.un=0;build();toast('Bem-vindo a '+name()+'!')}else{S.un++;apply(pd);prog('unlock',1);toast(pd.n+' desbloqueado!');bar()}
    save(1)}}
  for(const o of st){o.pop=Math.max(0,o.pop-dt*5);if(o.n<ocap()&&(o.t+=dt)>prodT()){o.t=0;o.n=Math.min(ocap(),o.n+1+S.up.obatch);o.pop=1}}
  dock.pop=Math.max(0,dock.pop-dt*5);if(F.lane)F.lane.pop=Math.max(0,F.lane.pop-dt*5);
@@ -159,7 +173,7 @@ function step(dt){
  for(const c of custs){
   if(c.out){if(mv(c,180,H+80,G.cSpeed,dt))c.gone=1;continue}
   const l=c.l||0,i=qi[l]++,at=mv(c,LX[l],G.qY+i*G.qGap,G.cSpeed,dt);
-  if(i===0&&at&&(l?F.reg2:staffed())&&dock.n>0&&(c.t+=dt)>(F.staff||l?serveT():.3)){c.t=0;{const f=topOf(70,G.dockY,dock.n);flyIt(f.x,f.y,c,()=>({x:c.x,y:c.y-30}))}dock.n--;c.got++;
+  if(i===0&&at&&(l?F.reg2:staffed())&&dock.n>0&&(c.t+=dt)>(F.staff||l?serveT():.3)){c.t=0;{const f=topOf(70,G.dockY,dock.n);flyIt(f.x,f.y,c,()=>({x:c.x,y:c.y-30}))}dock.n--;c.got++;prog('sell',1);
    if(c.got>=c.want){const v=price()*c.want*(F.boost?1.2:1);piles[0].v+=v;secInc+=v;c.out=1;c.j=.001;fly(c.x,c.y-50,G.happy,'#fff');SFX.sell();seat(c,c.want)}}}
  custs=custs.filter(c=>!c.gone);
  // side lane vehicles
@@ -169,7 +183,7 @@ function step(dt){
   for(const c of vehs){
    if(c.out){c.y-=150*dt;if(c.y<-80)c.gone=1;continue}
    const ty=460+ci*G.lane.gap,d=ty-c.y;c.y+=Math.sign(d)*Math.min(Math.abs(d),120*dt);
-   if(ci===0&&Math.abs(d)<2&&F.lane.n>0&&(c.t+=dt)>.35){c.t=0;F.lane.n--;c.got++;if(c.got>=c.want){const v=price()*c.want*2;piles[1].v+=v;secInc+=v;c.out=1;SFX.sell();if(!HX.dinerIsCustomer)seat({x:330,y:c.y,col:`hsl(${Math.random()*360|0} 50% 45%)`,v:Math.random()},c.want)}}
+   if(ci===0&&Math.abs(d)<2&&F.lane.n>0&&(c.t+=dt)>.35){c.t=0;F.lane.n--;c.got++;prog('sell',1);if(c.got>=c.want){const v=price()*c.want*2;piles[1].v+=v;secInc+=v;c.out=1;SFX.sell();if(!HX.dinerIsCustomer)seat({x:330,y:c.y,col:`hsl(${Math.random()*360|0} 50% 45%)`,v:Math.random()},c.want)}}
    ci++}
   vehs=vehs.filter(c=>!c.gone)}
  // automated income rate, used for offline earnings
@@ -195,7 +209,7 @@ function stepHall(dt){
   else if(mv(d,180,H+80,G.cSpeed,dt))d.gone=1}
  diners=diners.filter(d=>!d.gone);
  // cleaning: player stands by a dirty table, or the cleaner walks to one
- const clean=t=>{t.st='free';t.c=0;if(t.tip>0){S.money+=t.tip;fly(t.x,t.y-24,'+'+fmt(t.tip),'#ffe066');coinsTo(t.x,t.y);bump();SFX.cash();t.tip=0}else SFX.drop()};
+ const clean=t=>{t.st='free';t.c=0;prog('clean',1);if(t.tip>0){earn(t.tip);fly(t.x,t.y-24,'+'+fmt(t.tip),'#ffe066');coinsTo(t.x,t.y);bump();SFX.cash();t.tip=0}else SFX.drop()};
  for(const t of tables)if(t.st==='dirty'&&near(P,t.x,t.y,34)){if((t.c+=dt)>.5)clean(t)}else if(t.st!=='dirty')t.c=0;
  if(cleaner){const c=cleaner;c.t+=dt;
   if(!c.tg||c.tg.st!=='dirty')c.tg=tables.find(t=>t.st==='dirty')||null;
@@ -208,7 +222,7 @@ const ordTop=()=>({x:300,y:210});
 const sinkTop=s=>s===dock?topOf(70,G.dockY,dock.n):s===F.lane?topOf(304,470,F.lane.n):ordTop();
 function stepOrder(dt){if(!ord)return;ord.pop=Math.max(0,ord.pop-dt*5);
  if(ord.st==='load'&&ord.n>=ord.cap&&!ord.fly){ord.st='out';ord.t=8;ord.pay=price()*ord.cap*2.5;SFX.sell();toast('Van saiu para '+ord.biz)}
- else if(ord.st==='out'){ord.vy=Math.min(ord.vy+dt*220,400);if((ord.t-=dt)<0){piles[2].v+=ord.pay;secInc+=ord.pay;fly(300,200,'Entrega feita!','#9cf59f');SFX.cash();const o=newOrder();o.vy=300;ord=o}}
+ else if(ord.st==='out'){ord.vy=Math.min(ord.vy+dt*220,400);if((ord.t-=dt)<0){piles[2].v+=ord.pay;prog('order',1);secInc+=ord.pay;fly(300,200,'Entrega feita!','#9cf59f');SFX.cash();const o=newOrder();o.vy=300;ord=o}}
  else if(ord.vy>0)ord.vy=Math.max(0,ord.vy-dt*260)}
 function goal(){
  const pd=UNL[S.un];
@@ -325,16 +339,42 @@ function draw(){
   const l=Math.min(40,Math.hypot(joy.dx,joy.dy)),a=Math.atan2(joy.dy,joy.dx);cx.fillStyle='#fffa';cx.beginPath();cx.arc(x+Math.cos(a)*l,y+Math.sin(a)*l,16,0,7);cx.fill()}
 }
 
+// ---------- missions sheet ----------
+const msh=$('msh'),ml=$('ml');
+function renderMs(){if(!S.ms||S.ms.day!==today())newMissions();
+ ml.innerHTML=S.ms.list.map((m,i)=>{const[a,b]=MS[m.k],num=m.k==='cash'?fmt(m.n):m.n,pr=m.k==='cash'?fmt(m.p):Math.floor(m.p);
+  return `<div class="row"><div><b>${a} ${num}${b}</b><span>${pr}/${num} · prêmio ${fmt(mReward(m))}</span><div class="mbar"><i style="width:${m.p/m.n*100}%"></i></div></div><button data-m="${i}" ${m.p<m.n||m.got?'disabled':''}>${m.got?'Pego':'Pegar'}</button></div>`}).join('')
+  +(S.ms.bonus?'<p style="margin-top:12px">Bônus do dia já recebido. Volte amanhã!</p>':'')}
+ml.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=S.ms.list[+b.dataset.m];if(m.p<m.n||m.got)return;
+ m.got=1;earn(mReward(m));SFX.cash();bump();
+ if(!S.ms.bonus&&S.ms.list.every(m=>m.got)){S.ms.bonus=1;S.boost=Date.now()+600000;toast('2x de renda por 10 minutos!');SFX.unlock();burst(P.x,P.y-30,50,G.confetti)}
+ save(1);renderMs()});
+$('msb').onclick=()=>{audio();renderMs();msh.classList.add('on');$('mcl').focus()};
+$('mcl').onclick=()=>msh.classList.remove('on');
+msh.addEventListener('click',e=>{if(e.target===msh)msh.classList.remove('on')});
+
+// ---------- prestige: sell the chain, keep stars (+10% income each) ----------
+const starsFor=()=>Math.floor(Math.sqrt((S.earned||0)/(G.price*2000)));
+const canPrestige=()=>S.idx>=2&&starsFor()>0;
+function prestige(){const keep={stars:(S.stars||0)+starsFor(),mute:S.mute,ms:S.ms,v:S.v};
+ S={money:0,idx:0,un:0,paid:0,up:Object.fromEntries(Object.keys(S.up).map(k=>[k,0])),rate:0,last:Date.now(),br:[],earned:0,boost:0,...keep};
+ build();save(1);toast(`Rede vendida! Agora você tem ★${S.stars}`);SFX.unlock();burst(P.x,P.y-30,80,G.confetti)}
+$('pgy').onclick=()=>{$('psh').classList.remove('on');sh.classList.remove('on');prestige()};
+$('pgn').onclick=()=>$('psh').classList.remove('on');
+
 // ---------- upgrades ----------
 const sh=$('sh'),ul=$('ul');
 function renderUps(){
  $('pp').textContent=`${name()} · cada ${G.item1} vale ${fmt(price())} · melhorias valem para sempre`;
  ul.innerHTML=UPS.map(([k,d,mx])=>{const l=S.up[k],m=l>=mx,c=upCost(k);return `<div class="row"><div><b>${G.ups[k]} · nível ${l}</b><span>${d(l)}</span></div><button data-k="${k}" ${m||S.money<c?'disabled':''}>${m?'Máx.':fmt(c)}</button></div>`}).join('')
   +(S.idx?`<h2 style="margin-top:18px">${OLD[0]}</h2><p>Rendem ${OLD[1]}, mesmo com o jogo fechado. Total: +${fmt(passive())}/s</p>`
-  +Array.from({length:S.idx},(_,i)=>{const c=brCost(i);return `<div class="row"><div><b>${name(i)} · nível ${(S.br[i]||0)+1}</b><span>Rende +${fmt(brRate(i))}/s · investir: +${fmt(brRate(i)/(1+(S.br[i]||0)))}/s</span></div><button data-b="${i}" ${S.money<c?'disabled':''}>${fmt(c)}</button></div>`}).join(''):'')}
+  +Array.from({length:S.idx},(_,i)=>{const c=brCost(i);return `<div class="row"><div><b>${name(i)} · nível ${(S.br[i]||0)+1}</b><span>Rende +${fmt(brRate(i))}/s · investir: +${fmt(brRate(i)/(1+(S.br[i]||0)))}/s</span></div><button data-b="${i}" ${S.money<c?'disabled':''}>${fmt(c)}</button></div>`}).join(''):'')
+  +`<h2 style="margin-top:18px">Prestígio ★${S.stars||0}</h2><p>Cada estrela dá +10% em tudo, para sempre. Venda a rede a partir ${G.unit==='Filial'?'da':'do'} ${G.unit.toLowerCase()} 3 para recomeçar do zero e ganhar estrelas.</p>`
+  +`<div class="row"><div><b>Vender a rede</b><span>${canPrestige()?'Ganha ★'+starsFor()+' (+'+starsFor()*10+'%)':'Disponível a partir '+(G.unit==='Filial'?'da ':'do ')+G.unit.toLowerCase()+' 3'}</span></div><button data-p="1" ${canPrestige()?'':'disabled'}>Vender</button></div>`}
 ul.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.p){$('pgt').textContent=`Você recomeça do zero (dinheiro, ${{Filial:'filiais',Campo:'campos','Sítio':'sítios'}[G.unit]||G.unit.toLowerCase()+'s'} e melhorias) e ganha ★${starsFor()}. Total: ★${(S.stars||0)+starsFor()}, ou +${((S.stars||0)+starsFor())*10}% em tudo, para sempre.`;$('psh').classList.add('on');$('pgn').focus();return}
  if(b.dataset.b!==undefined){const i=+b.dataset.b,c=brCost(i);if(S.money>=c){S.money-=c;S.br[i]=(S.br[i]||0)+1;SFX.up();save(1);sub();renderUps()}return}const k=b.dataset.k,u=UPS.find(u=>u[0]===k),c=upCost(k);
- if(S.money>=c&&S.up[k]<u[2]){S.money-=c;S.up[k]++;SFX.up();save(1);renderUps()}});
+ if(S.money>=c&&S.up[k]<u[2]){S.money-=c;S.up[k]++;prog('up',1);SFX.up();save(1);renderUps()}});
 $('upb').onclick=()=>{audio();renderUps();sh.classList.add('on');$('cl').focus()};
 $('cl').onclick=()=>sh.classList.remove('on');
 sh.addEventListener('click',e=>{if(e.target===sh)sh.classList.remove('on')});
@@ -347,14 +387,14 @@ function welcome(){welcomed=1;
  if(away>60&&gain>0){
   $('ot').textContent=`${S.idx?'Sua equipe e '+OLD[2]+' trabalharam':'Sua equipe trabalhou'} por ${away>=3600?Math.floor(away/3600)+'h '+Math.floor(away%3600/60)+'min':Math.floor(away/60)+' min'} enquanto você estava fora.`;
   $('ov').textContent='+'+fmt(gain);$('off').classList.add('on');
-  $('ob').onclick=()=>{audio();S.money+=gain;SFX.cash();bump();$('off').classList.remove('on');save(1)}}}
+  $('ob').onclick=()=>{audio();earn(gain);SFX.cash();bump();$('off').classList.remove('on');save(1)}}}
 build();resize();if(S.last)welcome();
 if(inHub){addEventListener('message',e=>{const m=e.data;if(e.source===window.parent&&m&&m.t==='state'&&m.k===G.key&&m.ok)adopt(m.s)});window.parent.postMessage({t:'load',k:G.key},'*')}
 else if(window.Cloud)Cloud.load(G.key).then(r=>r.ok&&adopt(r.s));
 
 const mo=$('mo'),dot=$('dot');let last=performance.now(),saveT=0,pushT=0,dotT=0;
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;perf=t;step(dt);draw();mo.textContent=fmt(S.money);
- if((dotT+=dt)>.5){dotT=0;sub();dot.hidden=!UPS.some(([k,,mx])=>S.up[k]<mx&&S.money>=upCost(k))}
+ if((dotT+=dt)>.5){dotT=0;sub();if(!S.ms||S.ms.day!==today())newMissions();$('msdot').hidden=!S.ms.list.some(m=>m.p>=m.n&&!m.got);dot.hidden=!UPS.some(([k,,mx])=>S.up[k]<mx&&S.money>=upCost(k))}
  if((saveT+=dt)>3){saveT=0;save((pushT+=3)>=9&&!(pushT=0))}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 addEventListener('pagehide',()=>save(1));

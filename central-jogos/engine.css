@@ -43,3 +43,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;displa
 .wide{width:100%;margin-top:12px}
 .gray{background:#555;color:#fff;box-shadow:0 4px #222}
 @media (prefers-reduced-motion:reduce){.toast,#barf{transition:none}.cash.bump{animation:none}}
+.ic.ms{right:60px}
+#msdot{position:absolute;top:-3px;right:-3px;width:12px;height:12px;border-radius:50%;background:#ff3b30;border:2px solid #fff}
+.mbar{height:8px;border-radius:4px;background:#8883;margin-top:6px;overflow:hidden}.mbar i{display:block;height:100%;background:#3cb371}
+.mid .panel .wide+.wide{margin-top:10px}
+#psh,#off{z-index:7}
