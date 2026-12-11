@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Central de Jogos</title>
-<meta name="claude:search" content="Central de jogos com quatro jogos diferentes: Forno Infinito, uma cozinha de pizzaria, Ouro Negro, um campo de petróleo, Granja Feliz, uma fazenda com estações, e Mega Shopping, um shopping para administrar. Cada cartão mostra o progresso salvo e abre o jogo em tela cheia, com botão para voltar à central. Parece a tela inicial de um console portátil com cartuchos coloridos.">
+<meta name="claude:search" content="Central de jogos com quatro jogos diferentes: Forno Infinito, uma pizzaria, Ouro Negro, um campo de petróleo, Granja Feliz, uma fazenda com estações, e Mega Shopping, um shopping para administrar. Cada cartão mostra o progresso salvo e abre o jogo em tela cheia, com botão para voltar à central. Parece a tela inicial de um console portátil com cartuchos coloridos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -51,7 +51,7 @@ h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 6px;font-weight:80
         <use href="#pz" x="200" y="112"/><use href="#pz" x="200" y="104"/><use href="#pz" x="200" y="96"/>
         <circle cx="70" cy="150" r="14" fill="#f0c29a"/><rect x="52" y="160" width="36" height="34" rx="12" fill="#1f8a70"/><circle cx="62" cy="134" r="8" fill="#fff"/><circle cx="70" cy="130" r="9" fill="#fff"/><circle cx="78" cy="134" r="8" fill="#fff"/>
       </svg>
-      <div class="info"><b>Forno Infinito</b><span>Monte cada pizza do pedido e tire do forno no ponto.</span><em class="prog" id="p-pizza">Novo jogo</em></div>
+      <div class="info"><b>Forno Infinito</b><span>Monte o império das pizzas, de filial em filial.</span><em class="prog" id="p-pizza">Novo jogo</em></div>
     </button>
     <button class="cart" data-g="petroleo.html" style="--c:#2a2622;--s:#000">
       <svg viewBox="0 0 320 200" aria-hidden="true">
@@ -100,7 +100,7 @@ h1{font-size:clamp(32px,7vw,48px);line-height:1.05;margin:0 0 6px;font-weight:80
 {
 function fmt(n){if(n<1000)return String(Math.floor(n));const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No'];let i=-1;while(n>=1000&&i<u.length-1){n/=1000;i++}return (n<100?n.toFixed(1).replace(/\.0$/,''):Math.floor(n))+u[i]}
 function prog(){
- for(const[id,key,word]of[['p-pizza','forno-infinito-v2','Fama'],['p-oil','ouro-negro-v1','Campo'],['p-farm','granja-feliz-v2','Nível'],['p-mall','mega-shopping-v2','Andares']]){
+ for(const[id,key,word]of[['p-pizza','forno-infinito-v1','Filial'],['p-oil','ouro-negro-v1','Campo'],['p-farm','granja-feliz-v2','Nível'],['p-mall','mega-shopping-v2','Andares']]){
   let s=null;try{s=JSON.parse(saved[key]||localStorage.getItem(key))}catch(e){}
   document.getElementById(id).textContent=s?`${word} ${s.idx+1} · ${fmt(s.money)} em caixa`:'Novo jogo'}}
 const play=document.getElementById('play'),fr=document.getElementById('fr');
@@ -109,7 +109,7 @@ function close(){fr.src='about:blank';play.classList.remove('on');setTimeout(pro
 document.querySelectorAll('.cart').forEach(b=>b.onclick=()=>open(b.dataset.g));
 // the hub owns the db connection; games inside the frame load and save through it
 const saved={},loads={};
-const KEYS=['forno-infinito-v2','forno-infinito-v1','ouro-negro-v1','granja-feliz-v2','mega-shopping-v2'];
+const KEYS=['forno-infinito-v1','ouro-negro-v1','granja-feliz-v2','mega-shopping-v2'];
 for(const k of KEYS)loads[k]=Cloud.load(k).then(r=>{if(r.ok&&r.s)saved[k]=r.s;return r});
 Promise.all(Object.values(loads)).then(prog);
 addEventListener('message',async e=>{const m=e.data;if(e.source!==fr.contentWindow||!m)return;if(m.t==='close')return close();if(!KEYS.includes(m.k))return;
