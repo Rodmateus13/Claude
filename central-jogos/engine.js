@@ -75,7 +75,7 @@ const OLD=G.olds||(G.unit==='Filial'?['Minhas filiais','sozinhas','suas filiais'
 const passive=()=>{let r=0;for(let i=0;i<S.idx;i++)r+=brRate(i);return r};
 
 // ---------- world ----------
-let ord,P,st,dock,F,tables,diners,cleaner,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
+let rush=0,rushT=100,ord,P,st,dock,F,tables,diners,cleaner,custs,vehs,helpers,piles,fl,parts,spawnT,vehT,shake=0,secInc=0,secT=0;
 const mkSt=x=>({x,n:0,t:0,pop:0,b:0});
 const mkHelper=()=>({x:30,y:240,c:0,t:0,b:0,m:'get',o:null,d:null,face:1,col:['#3b82c4','#8a4fd1','#2e9e5b'][helpers.length%3]});
 function apply(u){({st:()=>st.push(mkSt(u.x)),helper:()=>helpers.push(mkHelper()),staff:()=>F.staff=1,boost:()=>F.boost=1,lane:()=>F.lane={n:0,pop:0,fly:0},deco:()=>F.deco=1,reg2:()=>F.reg2=1,orders:()=>{ord=newOrder()},hall:()=>F.hall=1,
@@ -129,7 +129,7 @@ function newMissions(){const ks=['sell','cash','unlock','up'];if(tables&&tables.
  S.ms={day:today(),list:pick.map(k=>({k,n:goal[k],p:0,got:0})),bonus:0}}
 function prog(k,v){if(!S.ms)return;for(const m of S.ms.list)if(m.k===k&&m.p<m.n){m.p=Math.min(m.n,m.p+v);if(m.p>=m.n){toast('Missão completa!');SFX.unlock()}}}
 const mReward=m=>Math.round(price()*(m.k==='cash'?m.n/price()*.5:150));
-function sub(){const p=passive(),b=S.boost-Date.now();$('sub').textContent=`${G.unit} ${S.idx+1} · preços ×${fmt(mult())}`+(S.stars?` · ★${S.stars}`:'')+(p?` · +${fmt(p)}/s`:'')+(b>0?` · 2x ${Math.floor(b/60000)}:${String(Math.floor(b/1000)%60).padStart(2,'0')}`:'')}
+function sub(){const p=passive(),b=S.boost-Date.now();$('sub').textContent=`${G.unit} ${S.idx+1}`+(rush>0?` · Rush ${Math.ceil(rush)}s`:'')+` · preços ×${fmt(mult())}`+(S.stars?` · ★${S.stars}`:'')+(p?` · +${fmt(p)}/s`:'')+(b>0?` · 2x ${Math.floor(b/60000)}:${String(Math.floor(b/1000)%60).padStart(2,'0')}`:'')}
 function step(dt){
  earn(passive()*dt,1);
  let vx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),vy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
@@ -169,14 +169,17 @@ function step(dt){
    if(mv(h,h.d.x,h.d.y,hspd(),dt)&&h.t>.15){if(h.c>0&&h.d.s.n<(h.d.s.cap||40)&&(h.d.s!==ord||ord.st==='load')){const f=hTop(h)(),d=h.d;h.c--;d.s.n++;d.s.pop=1;h.t=0;flyIt(f.x,f.y,d.s,()=>sinkTop(d.s))}else if(h.c>0&&h.d.s===ord){h.d=null}if(!h.c){h.m='get';h.d=null}}}});
  // walk-in customers: a second register opens a second, shorter line with its own cashier
  const pickLine=()=>{if(!F.reg2)return 0;const n=l=>custs.filter(c=>!c.out&&c.l===l).length;return n(1)<Q2&&n(1)<n(0)?1:0};
- if((spawnT-=dt)<0){spawnT=(F.boost?2:3.4)/(1+tables.length*.08)*(.7+Math.random()*.6);if(custs.filter(c=>!c.out).length<(F.boost?G.qMax[1]:G.qMax[0])+(F.hall?2:0)+(F.reg2?Q2:0))
-  custs.push({l:pickLine(),x:180,y:H+60,want:1+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,face:1,col:`hsl(${Math.random()*360|0} 60% 55%)`,v:Math.random()})}
+ // random events: rush hour (more customers for 30s) and gold VIP customers paying 5x
+ if(rush>0){if((rush-=dt)<=0)toast('Fim da hora do rush')}else if(S.un>=3&&(rushT-=dt)<0){rush=30;rushT=120+Math.random()*90;toast('Hora do rush! Clientes em dobro por 30s');SFX.unlock();shake=.2}
+ if((spawnT-=dt)<0){spawnT=(F.boost?2:3.4)/(1+tables.length*.08)*(.7+Math.random()*.6)/(rush>0?2.2:1);if(custs.filter(c=>!c.out).length<(F.boost?G.qMax[1]:G.qMax[0])+(F.hall?2:0)+(F.reg2?Q2:0)+(rush>0?3:0)){
+  const vip=S.un>=2&&Math.random()<.06;if(vip)toast('Cliente VIP! Paga 5x');
+  custs.push({vip,l:pickLine(),x:180,y:H+60,want:(vip?3:1)+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,out:0,face:1,col:vip?'hsl(45 90% 50%)':`hsl(${Math.random()*360|0} 60% 55%)`,v:Math.random()})}}
  const qi=[0,0];
  for(const c of custs){
   if(c.out){if(mv(c,180,H+80,G.cSpeed,dt))c.gone=1;continue}
   const l=c.l||0,i=qi[l]++,at=mv(c,LX[l],G.qY+i*G.qGap,G.cSpeed,dt);
   if(i===0&&at&&(l?F.reg2:staffed())&&dock.n>0&&(c.t+=dt)>(F.staff||l?serveT():.3)){c.t=0;{const f=topOf(70,G.dockY,dock.n);flyIt(f.x,f.y,c,()=>({x:c.x,y:c.y-30}))}dock.n--;c.got++;prog('sell',1);
-   if(c.got>=c.want){const v=price()*c.want*(F.boost?1.2:1);piles[0].v+=v;secInc+=v;c.out=1;c.j=.001;fly(c.x,c.y-50,G.happy,'#fff');SFX.sell();seat(c,c.want)}}}
+   if(c.got>=c.want){const v=price()*c.want*(F.boost?1.2:1)*(c.vip?5:1);piles[0].v+=v;secInc+=v;c.out=1;c.j=.001;fly(c.x,c.y-50,c.vip?'VIP +'+fmt(v):G.happy,c.vip?'#ffd34a':'#fff');if(c.vip)burst(c.x,c.y-40,25,['#ffd34a','#fff3b0','#f5a623']);SFX.sell();seat(c,c.want)}}}
  custs=custs.filter(c=>!c.gone);
  // side lane vehicles
  if(F.lane){
@@ -322,7 +325,7 @@ function draw(){
  for(const p of piles)if(p.v>0)pile(p);
  const ppl=[...diners.map(d=>({y:d.y,f:()=>{guy(d.x,d.y,d.col,{t:d.v<.5?'hair':'cap',c:d.v<.25?'#3a2a1a':d.v<.5?'#c9852e':'#2b4a8b'},0,d.face,!d.sit)}})),
   ...(cleaner?[{y:cleaner.y,f:()=>{guy(cleaner.x,cleaner.y,'#7d8a96',{t:'cap',c:'#4a5560'},0,cleaner.face,1);cx.fillStyle='#c9a46b';cx.fillRect(cleaner.x+10,cleaner.y-30,2,26);cx.fillStyle='#e8d48a';rr(cleaner.x+6,cleaner.y-6,10,6,2);cx.fill()}}]:[]),
-  ...custs.map(c=>({y:c.y,f:()=>{const jy=c.j?Math.sin(c.j*Math.PI)*12:0;cx.save();cx.translate(0,-jy);G.customer(E,{...c,got:c.got-(c.fly||0)});cx.restore();if(!c.out&&c.y<620)bubble(c.x+(c.l?-G.bub[0]:G.bub[0]),c.y+G.bub[1],c.want-c.got)}})),
+  ...custs.map(c=>({y:c.y,f:()=>{const jy=c.j?Math.sin(c.j*Math.PI)*12:0;cx.save();cx.translate(0,-jy);G.customer(E,{...c,got:c.got-(c.fly||0)});if(c.vip){const y=c.y-62+Math.sin(perf/250)*2;cx.fillStyle='#ffd34a';cx.strokeStyle='#a87a10';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(c.x-9,y+8);cx.lineTo(c.x-10,y);cx.lineTo(c.x-4,y+4);cx.lineTo(c.x,y-3);cx.lineTo(c.x+4,y+4);cx.lineTo(c.x+10,y);cx.lineTo(c.x+9,y+8);cx.closePath();cx.fill();cx.stroke()}cx.restore();if(!c.out&&c.y<620)bubble(c.x+(c.l?-G.bub[0]:G.bub[0]),c.y+G.bub[1],c.want-c.got)}})),
   ...helpers.map(h=>({y:h.y,f:()=>{const e=Math.max(.01,back(h.b,1));cx.save();cx.translate(h.x,h.y);cx.scale(e,e);cx.translate(-h.x,-h.y);guy(h.x,h.y,h.col,{t:G.helperHat,c:h.col},h.c-(h.fly||0),h.face,1);cx.restore()}})),
   {y:P.y,f:()=>guy(P.x,P.y,G.player.shirt,G.player.hat,P.c-P.fly,P.face,P.walk)}];
  if(F.staff)ppl.push({y:318,f:()=>guy(180,318,G.staff.shirt,G.staff.hat,0,1,0)});
