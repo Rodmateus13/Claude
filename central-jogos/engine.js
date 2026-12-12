@@ -51,13 +51,15 @@ sndB.onclick=()=>{S.mute^=1;paintSnd();audio();save(1)};
 const MB=G.mb||3,mult=()=>MB**S.idx;
 const boosted=()=>S.boost>Date.now();
 const gmul=()=>(1+.1*(S.stars||0))*(boosted()?2:1);
-const price=()=>G.price*mult()*(1+.2*S.up.price)*(F.deco?1.5:1)*gmul();
+// price upgrade: +20% per level and 2x every 25 levels, so late levels stay worth buying
+const pm=()=>(1+.2*S.up.price)*2**Math.floor(S.up.price/25);
+const price=()=>G.price*mult()*pm()*(F.deco?1.5:1)*gmul();
 const prodT=()=>G.prodT*.9**S.up.oven;
 const pcap=()=>4+S.up.cap,hcap=()=>3+Math.floor(S.up.cap/2)+S.up.hcap;
 const hspd=()=>80*(1+.1*S.up.hspd),serveT=()=>.3/(1+.08*S.up.hspd);
 const pspd=()=>110*(1+.08*S.up.spd);
-const upCost=k=>Math.ceil(G.upBase*1.65**S.up[k]*1.8**S.idx);
-const UPS=[['spd',l=>`Velocidade +${l*8}%`,20],['cap',l=>`Carrega ${4+l} ${G.items}`,26],['oven',()=>`Produz 1 a cada ${prodT().toFixed(1)}s`,20],['price',l=>`Preço +${l*20}%`,999],['pat',l=>`Pedidos de até ${3+l} ${G.items}`,12],
+const upCost=k=>Math.ceil(G.upBase*(k==='price'?1.35:1.65)**S.up[k]*1.8**S.idx);
+const UPS=[['spd',l=>`Velocidade +${l*8}%`,20],['cap',l=>`Carrega ${4+l} ${G.items}`,26],['oven',()=>`Produz 1 a cada ${prodT().toFixed(1)}s`,20],['price',l=>`Preço +${l*20}% · 2x a cada 25 níveis (agora ${fmt(pm())}x)`,999],['pat',l=>`Pedidos de até ${3+l} ${G.items}`,12],
  ['hspd',l=>`Equipe ${l*10}% mais rápida, atendimento ${l*8}% mais rápido`,20],['hcap',()=>`Cada ajudante carrega ${hcap()} ${G.items}`,20],
  ['obatch',l=>`Produz ${1+l} por vez em cada estação`,9],['ocap',()=>`Cada estação guarda até ${ocap()}`,25]];
 const ocap=()=>8+4*S.up.ocap;
@@ -69,8 +71,8 @@ const UNL=[...G.unl.slice(0,-1),
 const padCost=()=>UNL[S.un].c*mult();
 const name=(i=S.idx)=>G.names[i]||(G.extraName+' '+(i-G.names.length+2));
 // finished branches keep earning on their own; investing in one adds its base rate again
-const brRate=i=>G.price*MB**i*1.5*(1+(S.br[i]||0))*(1+.2*S.up.price)*gmul();
-const brCost=i=>Math.ceil(G.price*MB**i*100*1.8**(S.br[i]||0));
+const brRate=i=>G.price*MB**i*12*(1+.25*(S.br[i]||0))*pm()*gmul();
+const brCost=i=>Math.ceil(G.price*MB**i*3000*1.55**(S.br[i]||0));
 const OLD=G.olds||(G.unit==='Filial'?['Minhas filiais','sozinhas','suas filiais']:['Meus campos','sozinhos','seus campos antigos']);
 const passive=()=>{let r=0;for(let i=0;i<S.idx;i++)r+=brRate(i);return r};
 
@@ -392,7 +394,7 @@ function renderUps(){
  $('pp').textContent=`${name()} · cada ${G.item1} vale ${fmt(price())} · melhorias valem para sempre`;
  ul.innerHTML=UPS.map(([k,d,mx])=>{const l=S.up[k],m=l>=mx,c=upCost(k);return `<div class="row"><div><b>${G.ups[k]} · nível ${l}</b><span>${d(l)}</span></div><button data-k="${k}" ${m||S.money<c?'disabled':''}>${m?'Máx.':fmt(c)}</button></div>`}).join('')
   +(S.idx?`<h2 style="margin-top:18px">${OLD[0]}</h2><p>Rendem ${OLD[1]}, mesmo com o jogo fechado. Total: +${fmt(passive())}/s</p>`
-  +Array.from({length:S.idx},(_,i)=>{const c=brCost(i);return `<div class="row"><div><b>${name(i)} · nível ${(S.br[i]||0)+1}</b><span>Rende +${fmt(brRate(i))}/s · investir: +${fmt(brRate(i)/(1+(S.br[i]||0)))}/s</span></div><button data-b="${i}" ${S.money<c?'disabled':''}>${fmt(c)}</button></div>`}).join(''):'')
+  +Array.from({length:S.idx},(_,i)=>{const c=brCost(i);return `<div class="row"><div><b>${name(i)} · nível ${(S.br[i]||0)+1}</b><span>Rende +${fmt(brRate(i))}/s · investir: +${fmt(brRate(i)*.25/(1+.25*(S.br[i]||0)))}/s</span></div><button data-b="${i}" ${S.money<c?'disabled':''}>${fmt(c)}</button></div>`}).join(''):'')
   +`<h2 style="margin-top:18px">Prestígio ★${S.stars||0}</h2><p>Cada estrela dá +10% em tudo, para sempre. Venda a rede a partir ${G.unit==='Filial'?'da':'do'} ${G.unit.toLowerCase()} 3 para recomeçar do zero e ganhar estrelas.</p>`
   +`<div class="row"><div><b>Vender a rede</b><span>${canPrestige()?'Ganha ★'+starsFor()+' (+'+starsFor()*10+'%)':'Disponível a partir '+(G.unit==='Filial'?'da ':'do ')+G.unit.toLowerCase()+' 3'}</span></div><button data-p="1" ${canPrestige()?'':'disabled'}>Vender</button></div>`}
 ul.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
