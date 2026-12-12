@@ -186,12 +186,12 @@ function step(dt){
  custs=custs.filter(c=>!c.gone);
  // side lane vehicles
  if(F.lane){
-  if((vehT-=dt)<0){vehT=5+Math.random()*3;if(vehs.filter(c=>!c.out).length<G.lane.max)vehs.push({y:H+60,want:G.lane.want+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,col:`hsl(${Math.random()*360|0} 60% 48%)`})}
+  if((vehT-=dt)<0){vehT=2.2+Math.random()*1.6;if(vehs.filter(c=>!c.out).length<G.lane.max)vehs.push({y:H+60,want:G.lane.want+Math.floor(Math.random()*(3+S.up.pat)),got:0,t:0,col:`hsl(${Math.random()*360|0} 60% 48%)`})}
   let ci=0;
   for(const c of vehs){
-   if(c.out){c.y-=150*dt;if(c.y<-80)c.gone=1;continue}
-   const ty=460+ci*G.lane.gap,d=ty-c.y;c.y+=Math.sign(d)*Math.min(Math.abs(d),120*dt);
-   if(ci===0&&Math.abs(d)<2&&F.lane.n>0&&(c.t+=dt)>.35){c.t=0;F.lane.n--;c.got++;prog('sell',1);if(c.got>=c.want){const v=price()*c.want*2;piles[1].v+=v;secInc+=v;c.out=1;SFX.sell();if(!HX.dinerIsCustomer)seat({x:330,y:c.y,col:`hsl(${Math.random()*360|0} 50% 45%)`,v:Math.random()},c.want)}}
+   if(c.out){c.y-=260*dt;if(c.y<-80)c.gone=1;continue}
+   const ty=460+ci*G.lane.gap,d=ty-c.y;c.y+=Math.sign(d)*Math.min(Math.abs(d),220*dt);
+   if(ci===0&&Math.abs(d)<2&&F.lane.n>0&&(c.t+=dt)>serveT()){c.t=0;const k=Math.min(F.lane.n,c.want-c.got,2);F.lane.n-=k;c.got+=k;prog('sell',k);if(c.got>=c.want){const v=price()*c.want*2;piles[1].v+=v;secInc+=v;c.out=1;SFX.sell();if(!HX.dinerIsCustomer)seat({x:330,y:c.y,col:`hsl(${Math.random()*360|0} 50% 45%)`,v:Math.random()},c.want)}}
    ci++}
   vehs=vehs.filter(c=>!c.gone)}
  // automated income rate, used for offline earnings
