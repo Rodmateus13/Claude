@@ -41,7 +41,7 @@ body{padding-top:env(safe-area-inset-top)}
  <div class="cash" id="cash"><i class="coin"></i><span id="mo">0</span></div>
  <button id="upb">Fazenda<b id="dot" hidden></b></button></div>
 <div class="bar"><div id="barf"></div><span id="barl"></span></div>
-<div class="stage"><canvas id="c" aria-label="Lavoura da fazenda. Toque ou arraste nos canteiros para plantar, regar e colher."></canvas><button class="ic" id="snd" aria-label="Ligar ou desligar som"></button><div class="toast" id="to"></div><div class="hint" id="hi">Arraste o dedo nos canteiros: planta, rega e colhe</div></div>
+<div class="stage"><canvas id="c" aria-label="Lavoura da fazenda. Toque ou arraste nos canteiros para plantar, regar e colher."></canvas><button class="ic" id="snd" aria-label="Ligar ou desligar som"></button><div class="toast" id="to"></div><div class="hint" id="hi">Arraste nos canteiros: planta, rega, colhe e troca a semente</div></div>
 <div class="dock"><div class="ords" id="ords"></div><div class="seeds" id="seeds"></div></div>
 <div class="sheet" id="sh"><div class="panel" role="dialog" aria-labelledby="ph"><h2 id="ph">Fazenda</h2><p>Bichos transformam a colheita em produtos que valem mais. Máquinas trabalham sozinhas, até com você fora.</p><div id="ul"></div><button class="wide gray" id="cl">Voltar ao jogo</button></div></div>
 <div class="sheet" id="bh"><div class="panel" role="dialog" aria-labelledby="bhh"><h2 id="bhh">Celeiro</h2><p>Pedidos de caminhão pagam bem mais que vender aqui.</p><div class="inv" id="inv"></div><button class="wide" id="sell">Vender tudo</button><button class="wide gray" id="bcl">Voltar ao jogo</button></div></div>
@@ -110,6 +110,9 @@ function act(i){if(i>=plotsOpen())return;const pl=S.plots[i];
  if(!pl.c){const c=C[S.sel];if(!c||c.lv>S.lv)return;if(S.money<c.seed){if(!act.warn){toast('Sem dinheiro para sementes');act.warn=1;SFX.no()}return}
   S.money-=c.seed;pl.c=c.id;pl.p=0;pl.w=S.up.spr?1:0;SFX.plant();sprout(i)}
  else if(pl.p>=1)harvest(i);
+ // a watered plot growing another crop gets swapped for the selected seed (so automation never locks a plot)
+ else if(pl.w&&S.sel!==pl.c){const c=C[S.sel];if(!c||c.lv>S.lv)return;if(S.money<c.seed){if(!act.warn){toast('Sem dinheiro para sementes');act.warn=1;SFX.no()}return}
+  S.money-=c.seed;pl.c=c.id;pl.p=0;SFX.plant();sprout(i)}
  else if(!pl.w){pl.w=1;SFX.water();const r=rect(i);for(let k=0;k<8;k++)fx.push({drop:1,x:r.x+Math.random()*r.w,y:r.y,vy:60+Math.random()*60,t:.4})}}
 function newOrder(){const pool=[...CROPS.filter(c=>c[6]<=S.lv).map(c=>c[0]),...ANI.filter(a=>S.an[a.id]).map(a=>a.out)];
  const n=1+Math.floor(Math.random()*Math.min(3,1+S.lv/2)),it={};
