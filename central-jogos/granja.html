@@ -253,7 +253,7 @@ $('ob').onclick=()=>$('off').classList.remove('on');
 // ---------- start ----------
 seedsUI();ordersUI();ui();
 if(inHub){$('bk').hidden=false;$('bk').onclick=()=>{save(1);parent.postMessage({t:'close'},'*')};
- addEventListener('message',e=>{const m=e.data;if(e.source===parent&&m&&m.t==='state'&&m.k===KEY&&m.ok)adopt(m.s)});parent.postMessage({t:'load',k:KEY},'*')}
+ addEventListener('message',e=>{const m=e.data;if(e.source===parent&&m&&m.t==='state'&&m.k===KEY){if(m.ok)adopt(m.s);else if(!remote.ok)setTimeout(()=>parent.postMessage({t:'load',k:KEY},'*'),5000)}});parent.postMessage({t:'load',k:KEY},'*')}
 else{if(S.last)welcome();if(window.Cloud)Cloud.load(KEY).then(r=>r.ok&&adopt(r.s))}
 let lt=performance.now(),ut=0,st=0,lastS=season();
 function frame(now){const dt=Math.min(.1,(now-lt)/1000);lt=now;step(dt);draw(now);

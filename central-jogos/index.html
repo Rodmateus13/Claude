@@ -113,7 +113,7 @@ const KEYS=['forno-infinito-v1','ouro-negro-v1','granja-feliz-v2','mega-shopping
 for(const k of KEYS)loads[k]=Cloud.load(k).then(r=>{if(r.ok&&r.s)saved[k]=r.s;return r});
 Promise.all(Object.values(loads)).then(prog);
 addEventListener('message',async e=>{const m=e.data;if(e.source!==fr.contentWindow||!m)return;if(m.t==='close')return close();if(!KEYS.includes(m.k))return;
- if(m.t==='load'){const r=await loads[m.k];fr.contentWindow&&fr.contentWindow.postMessage({t:'state',k:m.k,ok:r.ok,s:saved[m.k]||null},'*')}
+ if(m.t==='load'){let r=await loads[m.k];if(!r.ok){loads[m.k]=Cloud.load(m.k).then(x=>{if(x.ok&&x.s)saved[m.k]=x.s;return x});r=await loads[m.k]}fr.contentWindow&&fr.contentWindow.postMessage({t:'state',k:m.k,ok:r.ok,s:saved[m.k]||null},'*')}
  if(m.t==='save'&&typeof m.s==='string'){saved[m.k]=m.s;(await loads[m.k]).ok&&Cloud.put(m.k,m.s)}});
 prog();
 }

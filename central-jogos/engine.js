@@ -415,7 +415,7 @@ function welcome(){welcomed=1;
   $('ov').textContent='+'+fmt(gain);$('off').classList.add('on');
   $('ob').onclick=()=>{audio();earn(gain);SFX.cash();bump();$('off').classList.remove('on');save(1)}}}
 build();resize();if(S.last)welcome();
-if(inHub){addEventListener('message',e=>{const m=e.data;if(e.source===window.parent&&m&&m.t==='state'&&m.k===G.key&&m.ok)adopt(m.s)});window.parent.postMessage({t:'load',k:G.key},'*')}
+if(inHub){addEventListener('message',e=>{const m=e.data;if(e.source===window.parent&&m&&m.t==='state'&&m.k===G.key){if(m.ok)adopt(m.s);else if(!remote.ok)setTimeout(()=>window.parent.postMessage({t:'load',k:G.key},'*'),5000)}});window.parent.postMessage({t:'load',k:G.key},'*')}
 else if(window.Cloud)Cloud.load(G.key).then(r=>r.ok&&adopt(r.s));
 
 const mo=$('mo'),dot=$('dot');let last=performance.now(),saveT=0,pushT=0,dotT=0;
