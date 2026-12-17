@@ -12,15 +12,16 @@ document.body.insertAdjacentHTML('afterbegin',`
  <div class="cash" id="cash"><i class="${G.money}"></i><span id="mo">0</span></div>
  <button id="upb">Melhorias<b id="dot" hidden></b></button></div>
 <div class="bar"><div id="barf"></div><span id="barl"></span></div>
-<div class="stage"><canvas id="c" aria-label="${G.aria}"></canvas><button class="ic" id="snd" aria-label="Ligar ou desligar som"></button><button class="ic ms" id="msb" aria-label="Missões do dia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg><b id="msdot" hidden></b></button><div class="toast" id="to"></div><div class="hint" id="hi">${G.hint}</div></div>
+<div class="stage"><canvas id="c" aria-label="${G.aria}"></canvas><button class="ic" id="snd" aria-label="Ligar ou desligar som"></button><button class="ic ms" id="msb" aria-label="Missões do dia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg><b id="msdot" hidden></b></button><button class="ic emp" id="emb" aria-label="Império: cidades e filiais"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 21h18M5 21V10l4-2v13M9 21V4l6 3v14M15 21v-9l4 2v7"/></svg><b id="edot" hidden></b></button><div class="toast" id="to"></div><div class="hint" id="hi">${G.hint}</div></div>
 <div class="sheet" id="msh"><div class="panel" role="dialog" aria-labelledby="mh"><h2 id="mh">Missões do dia</h2><p>Novas missões todo dia. Complete as 3 para ganhar 2x de renda por 10 minutos.</p><div id="ml"></div><button class="wide gray" id="mcl">Voltar ao jogo</button></div></div>
+<div class="sheet" id="esh"><div class="panel" role="dialog" aria-labelledby="eh"><h2 id="eh">Império</h2><p id="ep"></p><img id="sky" alt="Seus prédios: cada filial cresce conforme o nível" style="width:100%;display:block;margin:6px 0"><div id="el"></div><button class="wide gray" id="ecl">Voltar ao jogo</button></div></div>
 <div class="sheet mid" id="psh"><div class="panel" role="dialog" aria-labelledby="pgh"><h2 id="pgh">Vender a rede?</h2><p id="pgt"></p><button class="wide" id="pgy">Vender e recomeçar</button><button class="wide gray" id="pgn">Cancelar</button></div></div>
 <div class="sheet" id="sh"><div class="panel" role="dialog" aria-labelledby="ph"><h2 id="ph">Melhorias</h2><p id="pp"></p><div id="ul"></div><button class="wide gray" id="cl">Voltar ao jogo</button></div></div>
 <div class="sheet mid" id="off"><div class="panel" role="dialog" aria-labelledby="oh"><h2 id="oh">Bem-vindo de volta!</h2><p id="ot"></p><div class="big" id="ov"></div><button class="wide" id="ob">Coletar</button></div></div>`);
 const $=id=>document.getElementById(id);
 
 // ---------- save ----------
-let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0,hspd:0,hcap:0,obatch:0,ocap:0},rate:0,last:0,mute:0,br:[],stars:0,earned:0,boost:0,ms:null};
+let S={money:0,idx:0,un:0,paid:0,up:{spd:0,cap:0,oven:0,price:0,pat:0,hspd:0,hcap:0,obatch:0,ocap:0},rate:0,last:0,mute:0,br:[],city:0,stars:0,earned:0,boost:0,ms:null};
 try{const s=JSON.parse(localStorage.getItem(G.key));if(s)S={...S,...s,up:{...S.up,...s.up}}}catch(e){}
 // remote copy: through the hub's db when opened inside it, else directly; never written before the first read answers
 const inHub=window.parent!==window,remote={ok:false,last:''};
@@ -50,7 +51,7 @@ sndB.onclick=()=>{S.mute^=1;paintSnd();audio();save(1)};
 // ---------- economy ----------
 const MB=G.mb||3,mult=()=>MB**S.idx;
 const boosted=()=>S.boost>Date.now();
-const gmul=()=>(1+.1*(S.stars||0))*(boosted()?2:1);
+const gmul=()=>(1+.1*(S.stars||0))*(boosted()?2:1)*1.5**(S.city||0);
 // price upgrade: +20% per level and 2x every 25 levels, so late levels stay worth buying
 const pm=()=>(1+.2*S.up.price)*2**Math.floor(S.up.price/25);
 const price=()=>G.price*mult()*pm()*(F.deco?1.5:1)*gmul();
@@ -71,7 +72,13 @@ const UNL=[...G.unl.slice(0,-1),
 const padCost=()=>UNL[S.un].c*mult();
 const name=(i=S.idx)=>G.names[i]||(G.extraName+' '+(i-G.names.length+2));
 // finished branches keep earning on their own; investing in one adds its base rate again
-const brRate=i=>G.price*MB**i*12*(1+.25*(S.br[i]||0))*pm()*gmul();
+const brRate=i=>G.price*MB**i*12*(1+.25*(S.br[i]||0))*pm()*gmul()*bmul();
+// empire: each new city multiplies everything by 1.5; every 100 branch levels summed doubles what branches earn
+const brSum=()=>S.br.reduce((a,b)=>a+(b||0),0),bmul=()=>2**Math.floor(brSum()/100);
+const cityName=c=>(G.cities||[])[c]||'Cidade '+(c+1);
+const cityCost=c=>Math.ceil(G.price*2e6*MB**(3*c));
+const xm=v=>v<1000?(+v.toFixed(1)).toLocaleString('pt-BR'):fmt(v); // fmt floors small numbers
+const canCity=()=>S.idx>(S.city||0)&&S.money>=cityCost((S.city||0)+1);
 const brCost=i=>Math.ceil(G.price*MB**i*3000*1.55**(S.br[i]||0));
 const OLD=G.olds||(G.unit==='Filial'?['Minhas filiais','sozinhas','suas filiais']:['Meus campos','sozinhos','seus campos antigos']);
 const passive=()=>{let r=0;for(let i=0;i<S.idx;i++)r+=brRate(i);return r};
@@ -393,18 +400,45 @@ const sh=$('sh'),ul=$('ul');
 function renderUps(){
  $('pp').textContent=`${name()} · cada ${G.item1} vale ${fmt(price())} · melhorias valem para sempre`;
  ul.innerHTML=UPS.map(([k,d,mx])=>{const l=S.up[k],m=l>=mx,c=upCost(k);return `<div class="row"><div><b>${G.ups[k]} · nível ${l}</b><span>${d(l)}</span></div><button data-k="${k}" ${m||S.money<c?'disabled':''}>${m?'Máx.':fmt(c)}</button></div>`}).join('')
-  +(S.idx?`<h2 style="margin-top:18px">${OLD[0]}</h2><p>Rendem ${OLD[1]}, mesmo com o jogo fechado. Total: +${fmt(passive())}/s</p>`
-  +Array.from({length:S.idx},(_,i)=>{const c=brCost(i);return `<div class="row"><div><b>${name(i)} · nível ${(S.br[i]||0)+1}</b><span>Rende +${fmt(brRate(i))}/s · investir: +${fmt(brRate(i)*.25/(1+.25*(S.br[i]||0)))}/s</span></div><button data-b="${i}" ${S.money<c?'disabled':''}>${fmt(c)}</button></div>`}).join(''):'')
+  +(S.idx?`<p style="margin-top:14px">${OLD[0]} e novas cidades agora ficam no Império (botão de prédios no canto).</p>`:'')
   +`<h2 style="margin-top:18px">Prestígio ★${S.stars||0}</h2><p>Cada estrela dá +10% em tudo, para sempre. Venda a rede a partir ${G.unit==='Filial'?'da':'do'} ${G.unit.toLowerCase()} 3 para recomeçar do zero e ganhar estrelas.</p>`
   +`<div class="row"><div><b>Vender a rede</b><span>${canPrestige()?'Ganha ★'+starsFor()+' (+'+starsFor()*10+'%)':'Disponível a partir '+(G.unit==='Filial'?'da ':'do ')+G.unit.toLowerCase()+' 3'}</span></div><button data-p="1" ${canPrestige()?'':'disabled'}>Vender</button></div>`}
 ul.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.p){$('pgt').textContent=`Você recomeça do zero (dinheiro, ${{Filial:'filiais',Campo:'campos','Sítio':'sítios'}[G.unit]||G.unit.toLowerCase()+'s'} e melhorias) e ganha ★${starsFor()}. Total: ★${(S.stars||0)+starsFor()}, ou +${((S.stars||0)+starsFor())*10}% em tudo, para sempre.`;$('psh').classList.add('on');$('pgn').focus();return}
- if(b.dataset.b!==undefined){const i=+b.dataset.b,c=brCost(i);if(S.money>=c){S.money-=c;S.br[i]=(S.br[i]||0)+1;SFX.up();save(1);sub();renderUps()}return}const k=b.dataset.k,u=UPS.find(u=>u[0]===k),c=upCost(k);
+ const k=b.dataset.k,u=UPS.find(u=>u[0]===k),c=upCost(k);
  if(S.money>=c&&S.up[k]<u[2]){S.money-=c;S.up[k]++;prog('up',1);SFX.up();save(1);renderUps()}});
+// ---------- empire sheet ----------
+const esh=$('esh'),el=$('el'),SKY=['#e0432f','#3fa7e0','#5cc46a','#c46ad8','#ff9b2f','#2e8b8b'];
+// drawn to an image: a canvas inside the scrolling sheet escaped its clip in WebKit/Chromium
+function drawSky(){const im=$('sky'),k=document.createElement('canvas'),n=S.idx+1,per=7,rh=92,w=im.clientWidth||320,d=devicePixelRatio||1,bw=w/per;
+ k.width=w*d;k.height=Math.ceil(n/per)*rh*d;const g=k.getContext('2d');g.setTransform(d,0,0,d,0,0);
+ g.font='800 11px '+G.font;g.textAlign='center';
+ for(let i=0;i<n;i++){const old=i<S.idx,lv=(S.br[i]||0)+1,h=old?Math.min(68,16+lv*1.5):22,x=(i%per)*bw+bw*.15,y=(Math.floor(i/per)+1)*rh-14,ww=bw*.7;
+  g.fillStyle='#0002';g.fillRect(x+3,y-h+3,ww,h);g.fillStyle=old?SKY[i%SKY.length]:'#9a9a9a';g.fillRect(x,y-h,ww,h);
+  g.fillStyle=old?'#ffe68a':'#ddd';for(let wy=y-h+5;wy<y-6;wy+=8)for(let wx=x+4;wx<x+ww-5;wx+=8)g.fillRect(wx,wy,4,4);
+  g.fillStyle='#888';g.fillText(old?'Nv '+lv:'agora',x+ww/2,y-h-4);g.fillText(i+1,x+ww/2,y+11);g.fillRect(x-4,y,ww+8,2)}
+ im.src=k.toDataURL()}
+function renderEmp(){const c=S.city||0,nx=c+1,cc=cityCost(nx),m=Math.floor(brSum()/100);
+ $('ep').textContent=`Cidades abertas: ${Array.from({length:nx},(_,i)=>cityName(i)).join(', ')}. Tudo rende ×${xm(1.5**c)}.`;
+ drawSky();
+ el.innerHTML=`<h2 style="margin-top:12px">Expandir para outra cidade</h2><p>Cada cidade nova multiplica tudo por 1,5 (vale até vender a rede).</p>`
+  +`<div class="row"><div><b>${cityName(nx)}</b><span>${S.idx>c?'Tudo passa a render ×'+xm(1.5**nx):'Chegue '+(G.unit==='Filial'?'à ':'ao ')+G.unit.toLowerCase()+' '+(nx+1)+' para liberar'}</span></div><button data-c="1" ${canCity()?'':'disabled'}>${fmt(cc)}</button></div>`
+  +(S.idx?`<h2 style="margin-top:18px">${OLD[0]}</h2><p>Rendem ${OLD[1]}, mesmo com o jogo fechado: +${fmt(passive())}/s. Marco: a cada 100 níveis somados, todas rendem 2x (agora ×${2**m}, ${brSum()}/${(m+1)*100}).</p>`
+  +`<button class="wide" data-a="1">Investir tudo, do mais barato</button>`
+  +Array.from({length:S.idx},(_,i)=>{const c=brCost(i);return `<div class="row"><div><b>${name(i)} · nível ${(S.br[i]||0)+1}</b><span>Rende +${fmt(brRate(i))}/s · investir: +${fmt(brRate(i)*.25/(1+.25*(S.br[i]||0)))}/s</span></div><button data-b="${i}" ${S.money<c?'disabled':''}>${fmt(c)}</button></div>`}).join(''):'')}
+const buyBr=i=>{const c=brCost(i);if(S.money<c)return 0;S.money-=c;S.br[i]=(S.br[i]||0)+1;return 1};
+el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.dataset.c){if(!canCity())return;S.money-=cityCost(S.city+1);S.city++;SFX.unlock();burst(P.x,P.y-30,60,G.confetti);toast(`Nova cidade: ${cityName(S.city)}! Tudo ×1,5`)}
+ else if(b.dataset.a){let n=0;while(n<500&&buyBr(Array.from({length:S.idx},(_,i)=>i).reduce((a,i)=>brCost(i)<brCost(a)?i:a,0)))n++;if(n){SFX.up();toast(n+' investimentos feitos')}}
+ else if(buyBr(+b.dataset.b))SFX.up();
+ save(1);sub();renderEmp()});
+$('emb').onclick=()=>{audio();esh.classList.add('on');renderEmp();$('ecl').focus({preventScroll:true})};
+$('ecl').onclick=()=>esh.classList.remove('on');
+esh.addEventListener('click',e=>{if(e.target===esh)esh.classList.remove('on')});
 $('upb').onclick=()=>{audio();renderUps();sh.classList.add('on');$('cl').focus()};
 $('cl').onclick=()=>sh.classList.remove('on');
 sh.addEventListener('click',e=>{if(e.target===sh)sh.classList.remove('on')});
-addEventListener('keydown',e=>{if(e.key==='Escape')sh.classList.remove('on')});
+addEventListener('keydown',e=>{if(e.key==='Escape'){sh.classList.remove('on');esh.classList.remove('on')}});
 
 // ---------- offline earnings: half the automated rate, up to 2 hours ----------
 let welcomed=0;
@@ -420,7 +454,7 @@ else if(window.Cloud)Cloud.load(G.key).then(r=>r.ok&&adopt(r.s));
 
 const mo=$('mo'),dot=$('dot');let last=performance.now(),saveT=0,pushT=0,dotT=0;
 function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;perf=t;step(dt);draw();mo.textContent=fmt(S.money);
- if((dotT+=dt)>.5){dotT=0;sub();if(!S.ms||S.ms.day!==today())newMissions();$('msdot').hidden=!S.ms.list.some(m=>m.p>=m.n&&!m.got);dot.hidden=!UPS.some(([k,,mx])=>S.up[k]<mx&&S.money>=upCost(k))}
+ if((dotT+=dt)>.5){dotT=0;sub();if(!S.ms||S.ms.day!==today())newMissions();$('edot').hidden=!canCity();$('msdot').hidden=!S.ms.list.some(m=>m.p>=m.n&&!m.got);dot.hidden=!UPS.some(([k,,mx])=>S.up[k]<mx&&S.money>=upCost(k))}
  if((saveT+=dt)>3){saveT=0;save((pushT+=3)>=9&&!(pushT=0))}requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 addEventListener('pagehide',()=>save(1));
